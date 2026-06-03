@@ -4,9 +4,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-# URL do backend em produção (passe via --build-arg VITE_API_BASE=...)
-ARG VITE_API_BASE
-ENV VITE_API_BASE=$VITE_API_BASE
+# A URL do backend vem de frontend/.env.production (lida pelo Vite no build).
 RUN npm run build
 
 # ---- runtime (nginx servindo a SPA) ----
