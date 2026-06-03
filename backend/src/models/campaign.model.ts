@@ -3,12 +3,15 @@ import { pgPool } from '../config/postgres.js';
 
 export type CampaignRole = 'GM' | 'PLAYER';
 
+export type CampaignSystem = 'dnd5e' | 'custom';
+
 export interface Campaign {
   id: string;
   name: string;
   description: string | null;
   invite_code: string;
   creator_id: string;
+  system: CampaignSystem;
   created_at: Date;
 }
 
@@ -48,6 +51,7 @@ export async function createCampaign(input: {
   name: string;
   description?: string | null;
   creatorId: string;
+  system?: CampaignSystem;
 }): Promise<Campaign> {
   const client = await pgPool.connect();
   try {
@@ -55,10 +59,10 @@ export async function createCampaign(input: {
     const inviteCode = await generateUniqueInviteCode();
 
     const { rows } = await client.query<Campaign>(
-      `INSERT INTO campaigns (name, description, invite_code, creator_id)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO campaigns (name, description, invite_code, creator_id, system)
+       VALUES ($1, $2, $3, $4, $5)
        RETURNING *`,
-      [input.name, input.description ?? null, inviteCode, input.creatorId],
+      [input.name, input.description ?? null, inviteCode, input.creatorId, input.system ?? 'custom'],
     );
     const campaign = rows[0];
 

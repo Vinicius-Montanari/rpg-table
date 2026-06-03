@@ -28,6 +28,7 @@ export async function create(request: FastifyRequest, reply: FastifyReply) {
     name: data.name,
     description: data.description ?? null,
     creatorId: request.authUser!.id,
+    system: data.system,
   });
 
   return reply.status(201).send({ campaign: { ...campaign, role: 'GM' as const } });

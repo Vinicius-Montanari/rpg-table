@@ -60,6 +60,7 @@ export interface AuthUser {
 }
 
 export type CampaignRole = 'GM' | 'PLAYER';
+export type CampaignSystem = 'dnd5e' | 'custom';
 
 export interface Campaign {
   id: string;
@@ -67,6 +68,7 @@ export interface Campaign {
   description: string | null;
   invite_code: string;
   creator_id: string;
+  system: CampaignSystem;
   created_at: string;
   role: CampaignRole;
 }

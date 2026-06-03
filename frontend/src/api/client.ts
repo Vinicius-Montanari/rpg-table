@@ -30,10 +30,13 @@ export function listCampaigns(token: string) {
   return request<{ campaigns: Campaign[] }>('/api/campaigns', {}, token);
 }
 
-export function createCampaign(token: string, name: string, description?: string) {
+export function createCampaign(
+  token: string,
+  input: { name: string; description?: string; system?: 'dnd5e' | 'custom' },
+) {
   return request<{ campaign: Campaign }>(
     '/api/campaigns',
-    { method: 'POST', body: JSON.stringify({ name, description }) },
+    { method: 'POST', body: JSON.stringify(input) },
     token,
   );
 }
