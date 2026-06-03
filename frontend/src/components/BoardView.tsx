@@ -5,7 +5,7 @@ import { TopBar } from './TopBar';
 import { LeftPanel } from './LeftPanel';
 import { RightPanel } from './RightPanel';
 import { BoardCanvas } from './BoardCanvas';
-import { SheetModal } from './SheetModal';
+import { SheetBuilder } from './SheetBuilder';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import type { Campaign, Token } from '../types';
 
@@ -59,7 +59,12 @@ export function BoardView({ campaign, onLeave }: { campaign: Campaign; onLeave: 
       </div>
 
       {openSheetId && (
-        <SheetModal sheetId={openSheetId} campaignId={campaign.id} onClose={() => setOpenSheetId(null)} />
+        <SheetBuilder
+          sheetId={openSheetId}
+          mode="board"
+          campaignId={campaign.id}
+          onClose={() => setOpenSheetId(null)}
+        />
       )}
 
       {menu && (

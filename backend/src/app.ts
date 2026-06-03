@@ -10,7 +10,7 @@ import { healthRoutes } from './routes/health.routes.js';
 import { authRoutes } from './routes/auth.routes.js';
 import { userRoutes } from './routes/users.routes.js';
 import { campaignRoutes } from './routes/campaigns.routes.js';
-import { sheetRoutes } from './routes/sheets.routes.js';
+import { sheetRoutes, sheetTemplateRoutes } from './routes/sheets.routes.js';
 
 /**
  * Constrói a instância Fastify com CORS e todas as rotas registradas.
@@ -50,6 +50,7 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
   await app.register(userRoutes, { prefix: '/api/users' });
   await app.register(campaignRoutes, { prefix: '/api/campaigns' });
   await app.register(sheetRoutes, { prefix: '/api/sheets' });
+  await app.register(sheetTemplateRoutes, { prefix: '/api/sheet-templates' });
 
   return app;
 }

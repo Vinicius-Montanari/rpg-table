@@ -1,15 +1,19 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
-import { createSheetSchema, updateSheetSchema } from '../schemas/sheet.schema.js';
+import { createSheetSchema, saveTemplateSchema, updateSheetSchema } from '../schemas/sheet.schema.js';
 import { getMemberRole } from '../models/campaign.model.js';
 import {
   createSheet,
+  deleteSheet,
   getSheetById,
   listSheetsByCampaign,
+  listSheetsByOwner,
   updateSheet,
 } from '../models/sheet.model.js';
+import { createTemplate, getTemplateById, listTemplatesByOwner } from '../models/sheet-template.model.js';
+import type { SheetSection } from '../sheets/templates.js';
 
-/** POST /api/sheets */
+/** POST /api/sheets — cria ficha (pessoal se sem campaignId). */
 export async function create(request: FastifyRequest, reply: FastifyReply) {
   let data;
   try {
@@ -22,26 +26,39 @@ export async function create(request: FastifyRequest, reply: FastifyReply) {
   }
 
   const userId = request.authUser!.id;
+  let ownerId = userId;
 
-  // Só membros da campanha podem criar fichas nela (validação no PostgreSQL).
-  const role = await getMemberRole(data.campaignId, userId);
-  if (!role) {
-    return reply.status(403).send({ error: 'Você não participa desta campanha' });
+  if (data.campaignId) {
+    const role = await getMemberRole(data.campaignId, userId);
+    if (!role) return reply.status(403).send({ error: 'Você não participa desta campanha' });
+    ownerId = data.ownerId ?? userId;
+    if (ownerId !== userId && role !== 'GM') {
+      return reply.status(403).send({ error: 'Apenas o GM cria fichas para outros jogadores' });
+    }
   }
 
-  // Por padrão a ficha é do próprio usuário; criar para outro exige ser GM.
-  const ownerId = data.ownerId ?? userId;
-  if (ownerId !== userId && role !== 'GM') {
-    return reply.status(403).send({ error: 'Apenas o GM cria fichas para outros jogadores' });
+  // Template de usuário (tpl-...): usa as seções salvas; senão built-in (dnd5e/custom).
+  let sections;
+  if (data.templateKey && data.templateKey.startsWith('tpl-')) {
+    const tpl = await getTemplateById(data.templateKey);
+    if (tpl && tpl.ownerId === userId) sections = tpl.sections;
   }
 
   const sheet = await createSheet({
-    campaignId: data.campaignId,
+    campaignId: data.campaignId ?? null,
     ownerId,
     name: data.name,
     system: data.system,
+    templateKey: data.templateKey,
+    sections,
   });
   return reply.status(201).send({ sheet });
+}
+
+/** GET /api/sheets — biblioteca pessoal (todas as fichas do usuário). */
+export async function listMine(request: FastifyRequest, reply: FastifyReply) {
+  const sheets = await listSheetsByOwner(request.authUser!.id);
+  return reply.status(200).send({ sheets });
 }
 
 /** GET /api/campaigns/:id/sheets — fichas visíveis ao usuário na campanha. */
@@ -60,19 +77,14 @@ export async function listForCampaign(
 }
 
 /** GET /api/sheets/:id */
-export async function get(
-  request: FastifyRequest<{ Params: { id: string } }>,
-  reply: FastifyReply,
-) {
+export async function get(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
   const userId = request.authUser!.id;
   const sheet = await getSheetById(request.params.id);
   if (!sheet) return reply.status(404).send({ error: 'Ficha não encontrada' });
 
-  const role = await getMemberRole(sheet.campaignId, userId);
+  const role = sheet.campaignId ? await getMemberRole(sheet.campaignId, userId) : null;
   const canView = sheet.ownerId === userId || role === 'GM' || sheet.isPublic;
-  if (!canView) {
-    return reply.status(403).send({ error: 'Sem permissão para ver esta ficha' });
-  }
+  if (!canView) return reply.status(403).send({ error: 'Sem permissão para ver esta ficha' });
   return reply.status(200).send({ sheet });
 }
 
@@ -95,12 +107,57 @@ export async function update(
   const sheet = await getSheetById(request.params.id);
   if (!sheet) return reply.status(404).send({ error: 'Ficha não encontrada' });
 
-  const role = await getMemberRole(sheet.campaignId, userId);
+  const role = sheet.campaignId ? await getMemberRole(sheet.campaignId, userId) : null;
   const canEdit = sheet.ownerId === userId || role === 'GM';
-  if (!canEdit) {
-    return reply.status(403).send({ error: 'Sem permissão para editar esta ficha' });
-  }
+  if (!canEdit) return reply.status(403).send({ error: 'Sem permissão para editar esta ficha' });
 
   const updated = await updateSheet(request.params.id, data);
   return reply.status(200).send({ sheet: updated });
+}
+
+/** DELETE /api/sheets/:id */
+export async function remove(
+  request: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply,
+) {
+  const userId = request.authUser!.id;
+  const sheet = await getSheetById(request.params.id);
+  if (!sheet) return reply.status(404).send({ error: 'Ficha não encontrada' });
+
+  const role = sheet.campaignId ? await getMemberRole(sheet.campaignId, userId) : null;
+  const canEdit = sheet.ownerId === userId || role === 'GM';
+  if (!canEdit) return reply.status(403).send({ error: 'Sem permissão para excluir esta ficha' });
+
+  await deleteSheet(request.params.id);
+  return reply.status(200).send({ ok: true });
+}
+
+/** GET /api/sheet-templates — built-in + modelos do usuário. */
+export async function listTemplates(request: FastifyRequest, reply: FastifyReply) {
+  const mine = await listTemplatesByOwner(request.authUser!.id);
+  const templates = [
+    { key: 'dnd5e', name: 'D&D 5e', builtin: true },
+    { key: 'custom', name: 'Personalizada', builtin: true },
+    ...mine.map((t) => ({ key: t._id, name: t.name, builtin: false })),
+  ];
+  return reply.status(200).send({ templates });
+}
+
+/** POST /api/sheet-templates — salva uma estrutura de seções como modelo reutilizável. */
+export async function saveTemplate(request: FastifyRequest, reply: FastifyReply) {
+  let data;
+  try {
+    data = saveTemplateSchema.parse(request.body);
+  } catch (err) {
+    if (err instanceof ZodError) {
+      return reply.status(400).send({ error: 'Dados inválidos', details: err.issues });
+    }
+    throw err;
+  }
+  const template = await createTemplate({
+    ownerId: request.authUser!.id,
+    name: data.name,
+    sections: data.sections as unknown as SheetSection[],
+  });
+  return reply.status(201).send({ template });
 }

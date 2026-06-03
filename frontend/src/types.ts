@@ -25,17 +25,50 @@ export interface HpStat {
   max: number;
 }
 
+export type SheetFieldType =
+  | 'attribute'
+  | 'skill'
+  | 'number'
+  | 'text'
+  | 'longtext'
+  | 'resource'
+  | 'checkbox';
+
+export interface SheetField {
+  id: string;
+  label: string;
+  type: SheetFieldType;
+  value?: string | number | boolean;
+  modifier?: number;
+  ability?: string;
+  proficient?: boolean;
+}
+
+export interface SheetSection {
+  id: string;
+  title: string;
+  fields: SheetField[];
+}
+
 export interface CharacterSheet {
   _id: string;
-  campaignId: string;
+  campaignId: string | null;
   ownerId: string;
   name: string;
   system: string;
+  templateKey: string;
   isPublic: boolean;
+  sections: SheetSection[];
   attributes: Record<string, Attribute>;
   derivedStats: { hp: HpStat } & Record<string, unknown>;
   inventory: unknown[];
   customData: Record<string, unknown>;
+}
+
+export interface SheetTemplateInfo {
+  key: string;
+  name: string;
+  builtin: boolean;
 }
 
 /** Área revelada da névoa (círculo em coordenadas de mundo/pixel). */

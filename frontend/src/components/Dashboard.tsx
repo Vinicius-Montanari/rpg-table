@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAuthStore } from '../store/useAuthStore';
 import { FinanceiroPanel } from './FinanceiroPanel';
 import { CampanhasPanel } from './CampanhasPanel';
+import { FichasPanel } from './FichasPanel';
 import type { Campaign } from '../types';
 
 type Tab = 'financeiro' | 'fichas' | 'campanhas';
@@ -55,12 +56,7 @@ export function Dashboard({ onEnterCampaign }: { onEnterCampaign: (c: Campaign) 
         {tab === 'campanhas' && (
           <CampanhasPanel onEnter={onEnterCampaign} onManage={() => setTab('campanhas')} />
         )}
-        {tab === 'fichas' && (
-          <div className="flex h-full flex-col items-center justify-center text-center text-zinc-500">
-            <div className="text-4xl">📜</div>
-            <p className="mt-3">Biblioteca de fichas — em breve (Etapa 2).</p>
-          </div>
-        )}
+        {tab === 'fichas' && <FichasPanel />}
       </main>
     </div>
   );

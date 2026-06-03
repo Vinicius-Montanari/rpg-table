@@ -1,5 +1,5 @@
 import { API_BASE } from '../config';
-import type { AuthUser, Campaign, CharacterSheet } from '../types';
+import type { AuthUser, Campaign, CharacterSheet, SheetSection, SheetTemplateInfo } from '../types';
 
 async function request<T>(path: string, options: RequestInit = {}, token?: string): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -50,14 +50,6 @@ export function joinCampaign(token: string, inviteCode: string) {
 }
 
 // --- Fichas ---
-export function createSheet(token: string, input: { campaignId: string; name: string; system?: string }) {
-  return request<{ sheet: CharacterSheet }>(
-    '/api/sheets',
-    { method: 'POST', body: JSON.stringify(input) },
-    token,
-  );
-}
-
 export function getSheet(token: string, id: string) {
   return request<{ sheet: CharacterSheet }>(`/api/sheets/${id}`, {}, token);
 }
@@ -72,6 +64,38 @@ export function updateSheet(token: string, id: string, patch: Partial<CharacterS
 
 export function listCampaignSheets(token: string, campaignId: string) {
   return request<{ sheets: CharacterSheet[] }>(`/api/campaigns/${campaignId}/sheets`, {}, token);
+}
+
+// --- Fichas pessoais + templates ---
+export function listMySheets(token: string) {
+  return request<{ sheets: CharacterSheet[] }>('/api/sheets', {}, token);
+}
+
+export function createSheet(
+  token: string,
+  input: { name: string; templateKey?: string; campaignId?: string },
+) {
+  return request<{ sheet: CharacterSheet }>(
+    '/api/sheets',
+    { method: 'POST', body: JSON.stringify(input) },
+    token,
+  );
+}
+
+export function deleteSheet(token: string, id: string) {
+  return request<{ ok: boolean }>(`/api/sheets/${id}`, { method: 'DELETE' }, token);
+}
+
+export function listSheetTemplates(token: string) {
+  return request<{ templates: SheetTemplateInfo[] }>('/api/sheet-templates', {}, token);
+}
+
+export function saveSheetTemplate(token: string, name: string, sections: SheetSection[]) {
+  return request<{ template: { _id: string; name: string } }>(
+    '/api/sheet-templates',
+    { method: 'POST', body: JSON.stringify({ name, sections }) },
+    token,
+  );
 }
 
 /** Upload do mapa (multipart). Retorna a URL pública (WebP) gerada pelo backend. */

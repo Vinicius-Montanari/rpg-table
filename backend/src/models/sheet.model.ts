@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { connectMongo } from '../config/mongo.js';
+import { sectionsForTemplate, type SheetSection } from '../sheets/templates.js';
 
 export interface Attribute {
   value: number;
@@ -13,11 +14,15 @@ export interface HpStat {
 
 export interface CharacterSheet {
   _id: string;
-  campaignId: string;
+  /** null = ficha pessoal (biblioteca do usuário); senão pertence à campanha. */
+  campaignId: string | null;
   ownerId: string;
   name: string;
   system: string;
+  templateKey: string;
   isPublic: boolean;
+  /** Estrutura flexível de seções/campos (camada de UI dinâmica). */
+  sections: SheetSection[];
   attributes: Record<string, Attribute>;
   derivedStats: { hp: HpStat } & Record<string, unknown>;
   inventory: unknown[];
@@ -30,7 +35,9 @@ const COLLECTION = 'character_sheets';
 const EDITABLE_KEYS = [
   'name',
   'system',
+  'templateKey',
   'isPublic',
+  'sections',
   'attributes',
   'derivedStats',
   'inventory',
@@ -50,18 +57,23 @@ async function collection() {
 }
 
 export async function createSheet(input: {
-  campaignId: string;
+  campaignId?: string | null;
   ownerId: string;
   name: string;
   system?: string;
+  templateKey?: string;
+  sections?: SheetSection[]; // override (ex.: template de usuário)
 }): Promise<CharacterSheet> {
+  const templateKey = input.templateKey ?? 'custom';
   const sheet: CharacterSheet = {
     _id: `sheet-${randomUUID()}`,
-    campaignId: input.campaignId,
+    campaignId: input.campaignId ?? null,
     ownerId: input.ownerId,
     name: input.name,
-    system: input.system ?? 'GENERIC',
+    system: input.system ?? (templateKey === 'dnd5e' ? 'DND_5E' : 'GENERIC'),
+    templateKey,
     isPublic: false,
+    sections: input.sections ?? sectionsForTemplate(templateKey),
     attributes: {},
     derivedStats: { hp: { current: 0, max: 0 } },
     inventory: [],
@@ -106,4 +118,15 @@ export async function updateHp(id: string, current: number, max?: number): Promi
 export async function listSheetsByCampaign(campaignId: string): Promise<CharacterSheet[]> {
   const col = await collection();
   return col.find({ campaignId }).toArray();
+}
+
+/** Lista todas as fichas de um usuário (biblioteca pessoal + de campanhas). */
+export async function listSheetsByOwner(ownerId: string): Promise<CharacterSheet[]> {
+  const col = await collection();
+  return col.find({ ownerId }).sort({ _id: -1 }).toArray();
+}
+
+export async function deleteSheet(id: string): Promise<void> {
+  const col = await collection();
+  await col.deleteOne({ _id: id });
 }
