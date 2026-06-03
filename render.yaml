@@ -1,0 +1,52 @@
+# Render Blueprint — deploy do VTT (backend + frontend + Postgres + Redis).
+# MongoDB não é gerenciado pela Render: use o MongoDB Atlas e informe MONGO_URL.
+services:
+  - type: web
+    name: vtt-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3333
+      - key: DATABASE_URL
+        fromDatabase:
+          name: vtt-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: vtt-redis
+          property: connectionString
+      - key: MONGO_URL
+        sync: false # defina o MongoDB Atlas no painel
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: FRONTEND_ORIGIN
+        sync: false # ex.: https://vtt-frontend.onrender.com
+      - key: PUBLIC_BASE_URL
+        sync: false # URL pública do backend (storage local) ou configure S3/R2
+
+  - type: web
+    name: vtt-frontend
+    runtime: docker
+    dockerfilePath: ./frontend/Dockerfile
+    dockerContext: ./frontend
+    envVars:
+      - key: VITE_API_BASE
+        sync: false # ex.: https://vtt-backend.onrender.com
+
+  - type: redis
+    name: vtt-redis
+    plan: free
+    ipAllowList: []
+
+databases:
+  - name: vtt-postgres
+    databaseName: vtt_core
+    plan: free

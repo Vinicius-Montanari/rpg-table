@@ -1,0 +1,20 @@
+# Dependências
+node_modules/
+
+# Build
+dist/
+
+# Uploads locais (driver de storage 'local')
+backend/uploads/
+
+# Variáveis de ambiente locais
+.env
+backend/.env
+
+# Bancos portáteis locais (Fase 1.01 - dev sem Docker)
+.dev-db/
+
+# Logs / SO
+*.log
+.DS_Store
+Thumbs.db

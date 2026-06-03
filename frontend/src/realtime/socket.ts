@@ -1,0 +1,155 @@
+import { io, type Socket } from 'socket.io-client';
+import { API_BASE } from '../config';
+import { useBoardStore } from '../store/useBoardStore';
+import { usePresenceStore, type OnlineUser } from '../store/usePresenceStore';
+import { useChatStore, nextId } from '../store/useChatStore';
+import type { BoardState, FogReveal, GridConfig, Token } from '../types';
+
+let socket: Socket | null = null;
+let currentCampaignId: string | null = null;
+
+/** Conecta ao backend com o JWT e entra na campanha; sincroniza o board store. */
+export function connectToCampaign(token: string, campaignId: string): Socket {
+  disconnect();
+  currentCampaignId = campaignId;
+
+  socket = io(API_BASE, { auth: { token }, transports: ['websocket'], reconnection: true });
+  const board = useBoardStore.getState();
+
+  socket.on('connect', () => {
+    socket?.emit('join_campaign', { campaignId });
+  });
+
+  socket.on('board_state', (payload: { campaignId: string; board: BoardState }) => {
+    board.setBoard(payload.board);
+  });
+
+  socket.on('token_moved', (p: { tokenId: string; x: number; y: number }) => {
+    useBoardStore.getState().upsertTokenPosition(p.tokenId, p.x, p.y);
+  });
+
+  socket.on('token_added', (p: { token: Token }) => {
+    useBoardStore.getState().addToken(p.token);
+  });
+
+  socket.on('token_removed', (p: { tokenId: string }) => {
+    useBoardStore.getState().removeToken(p.tokenId);
+  });
+
+  socket.on('fog_updated', (p: { revealed: FogReveal[] }) => {
+    useBoardStore.getState().setFog(p.revealed ?? []);
+  });
+
+  socket.on('board_updated', (p: { mapUrl?: string | null; grid?: GridConfig }) => {
+    if (p.mapUrl !== undefined) useBoardStore.getState().setMapUrl(p.mapUrl);
+    if (p.grid) useBoardStore.getState().setGrid(p.grid);
+  });
+
+  socket.on('sheet_stat_updated', (p: { sheetId: string; hp: { current: number; max: number } }) => {
+    useBoardStore.getState().setHp(p.sheetId, p.hp);
+  });
+
+  // --- Presença ---
+  socket.on('presence', (p: { online: OnlineUser[] }) => {
+    usePresenceStore.getState().setOnline(p.online ?? []);
+  });
+
+  // --- Chat / rolagens / sussurros ---
+  const chat = useChatStore.getState();
+  socket.on('chat_history', (p: { messages: any[] }) => {
+    chat.setHistory(
+      (p.messages ?? []).map((m) => ({
+        id: nextId(),
+        kind: m.type,
+        username: m.username,
+        content: m.content,
+        formula: m.roll?.formula,
+        total: m.roll?.total,
+        rolls: m.roll?.rolls,
+      })),
+    );
+  });
+  socket.on('chat_message', (m: any) =>
+    useChatStore.getState().add({ id: nextId(), kind: 'chat', username: m.username, content: m.content }),
+  );
+  socket.on('dice_result', (m: any) =>
+    useChatStore.getState().add({
+      id: nextId(),
+      kind: 'dice',
+      username: m.username,
+      content: m.content,
+      formula: m.roll?.formula,
+      total: m.roll?.total,
+      rolls: m.roll?.rolls,
+    }),
+  );
+  socket.on('whisper_message', (m: any) =>
+    useChatStore.getState().add({
+      id: nextId(),
+      kind: 'whisper',
+      username: m.username,
+      content: m.content,
+      to: m.to,
+    }),
+  );
+
+  return socket;
+}
+
+export function disconnect() {
+  if (socket) {
+    socket.removeAllListeners();
+    socket.disconnect();
+    socket = null;
+  }
+  useBoardStore.getState().reset();
+  usePresenceStore.getState().reset();
+  useChatStore.getState().reset();
+}
+
+// --- Emissores ---
+export function emitMoveToken(campaignId: string, tokenId: string, x: number, y: number) {
+  socket?.emit('move_token', { campaignId, tokenId, x, y });
+}
+export function emitAddToken(campaignId: string, token: Omit<Token, 'id'> & { id?: string }) {
+  socket?.emit('add_token', { campaignId, token });
+}
+export function emitRemoveToken(campaignId: string, tokenId: string) {
+  socket?.emit('remove_token', { campaignId, tokenId });
+}
+export function emitUpdateFog(campaignId: string, revealed: FogReveal[]) {
+  socket?.emit('update_fog', { campaignId, revealed });
+}
+export function emitSetMap(campaignId: string, mapUrl: string) {
+  socket?.emit('set_map', { campaignId, mapUrl });
+}
+export function emitUpdateGrid(campaignId: string, grid: Partial<GridConfig>) {
+  socket?.emit('update_grid', { campaignId, grid });
+}
+export function emitSendMessage(campaignId: string, content: string) {
+  socket?.emit('send_message', { campaignId, content });
+}
+export function emitUpdateSheetStat(campaignId: string, sheetId: string, current: number, max?: number) {
+  socket?.emit('update_sheet_stat', { campaignId, sheetId, current, max });
+}
+
+// Auxílio de desenvolvimento/validação: expõe ações e estado no window (somente DEV).
+if (import.meta.env.DEV) {
+  (window as unknown as { __vtt: unknown }).__vtt = {
+    get campaignId() {
+      return currentCampaignId;
+    },
+    get connected() {
+      return socket?.connected ?? false;
+    },
+    board: () => useBoardStore.getState(),
+    emitMoveToken,
+    emitAddToken,
+    emitRemoveToken,
+    emitUpdateFog,
+    emitSetMap,
+    emitUpdateGrid,
+    emitSendMessage,
+    emitUpdateSheetStat,
+  };
+}
