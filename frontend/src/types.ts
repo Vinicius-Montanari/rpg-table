@@ -71,6 +71,35 @@ export interface SheetTemplateInfo {
   builtin: boolean;
 }
 
+export type MonsterKind = 'monster' | 'boss';
+export interface LabelValue {
+  label: string;
+  value: string | number;
+}
+export interface MonsterSpell {
+  name: string;
+  description?: string;
+}
+export interface MonsterAttack {
+  name: string;
+  bonus?: string;
+  damage?: string;
+  notes?: string;
+}
+export interface Monster {
+  _id: string;
+  campaignId: string;
+  ownerId: string;
+  name: string;
+  kind: MonsterKind;
+  imageUrl: string | null;
+  stats: LabelValue[];
+  spells: MonsterSpell[];
+  attacks: MonsterAttack[];
+  customFields: LabelValue[];
+  createdAt: string;
+}
+
 /** Área revelada da névoa (círculo em coordenadas de mundo/pixel). */
 export interface FogReveal {
   x: number;

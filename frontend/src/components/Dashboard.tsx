@@ -3,6 +3,7 @@ import { useAuthStore } from '../store/useAuthStore';
 import { FinanceiroPanel } from './FinanceiroPanel';
 import { CampanhasPanel } from './CampanhasPanel';
 import { FichasPanel } from './FichasPanel';
+import { BestiaryPanel } from './BestiaryPanel';
 import type { Campaign } from '../types';
 
 type Tab = 'financeiro' | 'fichas' | 'campanhas';
@@ -17,6 +18,7 @@ export function Dashboard({ onEnterCampaign }: { onEnterCampaign: (c: Campaign) 
   const user = useAuthStore((s) => s.user)!;
   const logout = useAuthStore((s) => s.logout);
   const [tab, setTab] = useState<Tab>('campanhas');
+  const [managing, setManaging] = useState<Campaign | null>(null);
 
   return (
     <div className="flex h-full bg-zinc-950 text-zinc-200">
@@ -53,9 +55,12 @@ export function Dashboard({ onEnterCampaign }: { onEnterCampaign: (c: Campaign) 
       {/* Conteúdo */}
       <main className="min-w-0 flex-1 overflow-auto p-8">
         {tab === 'financeiro' && <FinanceiroPanel />}
-        {tab === 'campanhas' && (
-          <CampanhasPanel onEnter={onEnterCampaign} onManage={() => setTab('campanhas')} />
-        )}
+        {tab === 'campanhas' &&
+          (managing ? (
+            <BestiaryPanel campaign={managing} onBack={() => setManaging(null)} />
+          ) : (
+            <CampanhasPanel onEnter={onEnterCampaign} onManage={setManaging} />
+          ))}
         {tab === 'fichas' && <FichasPanel />}
       </main>
     </div>

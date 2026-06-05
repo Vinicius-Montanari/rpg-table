@@ -16,11 +16,12 @@ export const UPLOADS_DIR = join(process.cwd(), 'uploads');
 /**
  * Comprime uma imagem para WebP e a armazena, retornando a URL pública.
  * Driver 'local' grava em disco; driver 's3' envia para um bucket S3/R2.
+ * `prefix` define a "pasta" lógica (ex.: 'maps', 'monsters').
  */
-export async function storeMapImage(buffer: Buffer): Promise<StoredFile> {
-  // Compressão para WebP (reduz drasticamente mapas .png/.jpg pesados).
+export async function storeImage(buffer: Buffer, prefix = 'maps'): Promise<StoredFile> {
+  // Compressão para WebP (reduz drasticamente imagens .png/.jpg pesadas).
   const webp = await sharp(buffer).webp({ quality: 80 }).toBuffer();
-  const key = `maps/${randomUUID()}.webp`;
+  const key = `${prefix}/${randomUUID()}.webp`;
 
   if (env.storage.driver === 's3') {
     return uploadToS3(key, webp);
@@ -28,7 +29,7 @@ export async function storeMapImage(buffer: Buffer): Promise<StoredFile> {
 
   // Driver local: grava em /uploads e serve via @fastify/static.
   const fullPath = join(UPLOADS_DIR, key);
-  await mkdir(join(UPLOADS_DIR, 'maps'), { recursive: true });
+  await mkdir(join(UPLOADS_DIR, prefix), { recursive: true });
   await writeFile(fullPath, webp);
   return {
     url: `${env.storage.publicBaseUrl}/uploads/${key}`,

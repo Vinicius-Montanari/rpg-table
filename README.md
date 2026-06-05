@@ -12,6 +12,7 @@ Plataforma de RPG de Mesa Virtual. Desenvolvimento incremental guiado pelas spec
 - **Fase 3.02 — Frontend do Tabuleiro (Vite + React + Canvas + Zustand)** ✅
 - **Fase 4.01 — Fichas Dinâmicas (backend + frontend)** ✅
 - **Fase 5.01 — Polimento, Upload/WebP, Docker e Deploy** ✅ _(deploy em nuvem/S3 documentado, não executado)_
+- **Dashboard + Fichas flexíveis + Bestiário** ✅ — sidebar (Financeiro/Fichas/Campanhas); fichas como biblioteca pessoal com template D&D 5e completo e campos dinâmicos; campanhas com sistema (D&D/custom) e bestiário (monstros/boss com imagem, status, magias, ataques)
 
 ## Stack
 - Backend: Node.js + TypeScript + Fastify

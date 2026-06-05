@@ -1,5 +1,12 @@
 import { API_BASE } from '../config';
-import type { AuthUser, Campaign, CharacterSheet, SheetSection, SheetTemplateInfo } from '../types';
+import type {
+  AuthUser,
+  Campaign,
+  CharacterSheet,
+  Monster,
+  SheetSection,
+  SheetTemplateInfo,
+} from '../types';
 
 async function request<T>(path: string, options: RequestInit = {}, token?: string): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -110,4 +117,40 @@ export async function uploadMap(token: string, campaignId: string, file: File) {
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body?.error ?? `Erro ${res.status}`);
   return body as { mapUrl: string; bytes: number };
+}
+
+/** Upload genérico de imagem (ex.: monstro). Retorna a URL pública (WebP). */
+export async function uploadCampaignImage(token: string, campaignId: string, file: File) {
+  const fd = new FormData();
+  fd.append('file', file);
+  const res = await fetch(`${API_BASE}/api/campaigns/${campaignId}/image`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: fd,
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body?.error ?? `Erro ${res.status}`);
+  return body as { url: string; bytes: number };
+}
+
+// --- Bestiário ---
+export function listMonsters(token: string, campaignId: string) {
+  return request<{ monsters: Monster[] }>(`/api/campaigns/${campaignId}/monsters`, {}, token);
+}
+export function createMonster(token: string, campaignId: string, input: { name: string; kind: 'monster' | 'boss' }) {
+  return request<{ monster: Monster }>(
+    `/api/campaigns/${campaignId}/monsters`,
+    { method: 'POST', body: JSON.stringify(input) },
+    token,
+  );
+}
+export function updateMonster(token: string, campaignId: string, mid: string, patch: Partial<Monster>) {
+  return request<{ monster: Monster }>(
+    `/api/campaigns/${campaignId}/monsters/${mid}`,
+    { method: 'PUT', body: JSON.stringify(patch) },
+    token,
+  );
+}
+export function deleteMonster(token: string, campaignId: string, mid: string) {
+  return request<{ ok: boolean }>(`/api/campaigns/${campaignId}/monsters/${mid}`, { method: 'DELETE' }, token);
 }
