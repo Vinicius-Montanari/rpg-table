@@ -8,6 +8,7 @@ import { registerChatHandlers, sendChatHistory } from './chat.js';
 import { registerBoardHandlers } from './board.js';
 import { registerSheetHandlers } from './sheets.js';
 import { getBoard } from '../models/board.model.js';
+import { boardForViewer } from '../board/visibility.js';
 import { setIO } from './io.js';
 
 /** Key do Set de presença (usuários online) de uma campanha. */
@@ -110,7 +111,7 @@ export function attachRealtime(httpServer: HttpServer): Server {
       await sendChatHistory(socket, campaignId, data.userId);
 
       // Estado atual do tabuleiro (mapa, grid, tokens, fog) para renderização.
-      socket.emit('board_state', { campaignId, board: await getBoard(campaignId) });
+      socket.emit('board_state', { campaignId, board: boardForViewer(await getBoard(campaignId), role === 'GM') });
     });
 
     // Evento genérico de campanha — re-broadcast restrito à sala (isolamento).

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { redis } from '../config/redis.js';
 import { connectMongo } from '../config/mongo.js';
+import { noCombat, removeFromCombat, type CombatState } from '../combat/combat.js';
 
 export interface GridConfig {
   enabled: boolean;
@@ -21,6 +22,8 @@ export interface Token {
   characterSheetId?: string;
   /** Criatura do bestiário que originou o token. */
   monsterId?: string;
+  /** Oculto dos jogadores (modo oculto do mestre). */
+  hidden?: boolean;
 }
 
 export interface BoardState {
@@ -28,6 +31,7 @@ export interface BoardState {
   grid: GridConfig;
   fogOfWarRevealed: unknown[];
   tokens: Token[];
+  combat?: CombatState;
 }
 
 const boardKey = (campaignId: string) => `campaign_board:${campaignId}`;
@@ -134,7 +138,10 @@ export function removeToken(campaignId: string, tokenId: string): Promise<boolea
     const before = board.tokens.length;
     board.tokens = board.tokens.filter((t) => t.id !== tokenId);
     const removed = board.tokens.length < before;
-    if (removed) await saveBoard(campaignId, board);
+    if (removed) {
+      if (board.combat) board.combat = removeFromCombat(board.combat, tokenId);
+      await saveBoard(campaignId, board);
+    }
     return removed;
   });
 }
@@ -160,6 +167,27 @@ export function updateGrid(campaignId: string, grid: Partial<GridConfig>): Promi
   return withBoardLock(campaignId, async () => {
     const board = await getBoard(campaignId);
     board.grid = { ...board.grid, ...grid };
+    await saveBoard(campaignId, board);
+    return board;
+  });
+}
+
+export function setTokenHidden(campaignId: string, tokenId: string, hidden: boolean): Promise<Token | null> {
+  return withBoardLock(campaignId, async () => {
+    const board = await getBoard(campaignId);
+    const token = board.tokens.find((t) => t.id === tokenId);
+    if (!token) return null;
+    token.hidden = hidden;
+    await saveBoard(campaignId, board);
+    return token;
+  });
+}
+
+/** Altera o combate sob o lock da campanha e devolve o tabuleiro atualizado. */
+export function mutateCombat(campaignId: string, fn: (combat: CombatState, board: BoardState) => CombatState): Promise<BoardState> {
+  return withBoardLock(campaignId, async () => {
+    const board = await getBoard(campaignId);
+    board.combat = fn(board.combat ?? noCombat(), board);
     await saveBoard(campaignId, board);
     return board;
   });
