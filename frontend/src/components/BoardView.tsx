@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Scroll, Trash } from '@phosphor-icons/react';
+import { Eye, EyeSlash, Scroll, Trash } from '@phosphor-icons/react';
 import { useAuthStore } from '../store/useAuthStore';
 import { useMesaStore } from '../store/useMesaStore';
-import { connectToCampaign, disconnect, emitRemoveToken } from '../realtime/socket';
+import { connectToCampaign, disconnect, emitRemoveToken, emitSetTokenHidden } from '../realtime/socket';
 import { BoardCanvas } from './BoardCanvas';
 import { TokenMenu, type TokenMenuItem } from './board/TokenMenu';
 import { ActionBar } from './board/ActionBar';
 import { BestiaryDrawer } from './board/BestiaryDrawer';
+import { CampaignSettingsDialog } from './board/CampaignSettingsDialog';
 import { ChatDrawer } from './board/ChatDrawer';
 import { DocRail } from './board/DocRail';
+import { InitiativeTracker } from './board/InitiativeTracker';
 import { PartyPanel } from './board/PartyPanel';
 import { PresencePill } from './board/PresencePill';
 import { RollToasts } from './board/RollToasts';
@@ -33,6 +35,8 @@ export function BoardView({ campaign, onLeave }: { campaign: Campaign; onLeave: 
   const drawer = useMesaStore((s) => s.drawer);
   const sheetId = useMesaStore((s) => s.sheetId);
   const [menu, setMenu] = useState<MenuState | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settings, setSettings] = useState(campaign.settings);
   const { party, reload } = useParty(campaign.id);
   const isGm = campaign.role === 'GM';
   const ownSheet = party.find((p) => p.ownerId === user.id);
@@ -56,6 +60,17 @@ export function BoardView({ campaign, onLeave }: { campaign: Campaign; onLeave: 
       items.push({ label: 'Abrir ficha', icon: <Scroll size={16} />, onSelect: () => openSheet(id) });
     }
     if (m.token && isGm) {
+      const target = m.token;
+      items.push({
+        label: target.hidden ? 'Revelar aos jogadores' : 'Ocultar dos jogadores',
+        icon: target.hidden ? <Eye size={16} /> : <EyeSlash size={16} />,
+        onSelect: async () => {
+          const result = await emitSetTokenHidden(campaign.id, target.id, !target.hidden);
+          if (!result.ok) toast.error(result.error ?? 'Não foi possível mudar a visibilidade do token.');
+        },
+      });
+    }
+    if (m.token && isGm) {
       const tokenId = m.token.id;
       items.push({ label: 'Remover token', icon: <Trash size={16} />, danger: true, onSelect: () => emitRemoveToken(campaign.id, tokenId) });
     }
@@ -71,7 +86,8 @@ export function BoardView({ campaign, onLeave }: { campaign: Campaign; onLeave: 
       <div className="relative hidden h-screen overflow-hidden bg-background lg:block">
         <BoardCanvas campaignId={campaign.id} userId={user.id} role={campaign.role} onOpenSheet={openSheet} onContextMenu={(p) => setMenu(p.token ? p : null)} />
         <SessionPill campaign={campaign} onLeave={onLeave} />
-        <PresencePill campaign={campaign} onLeave={onLeave} />
+        <PresencePill campaign={campaign} onLeave={onLeave} onOpenSettings={isGm ? () => setSettingsOpen(true) : undefined} />
+        <InitiativeTracker campaign={campaign} userId={user.id} />
 
         <div className="pointer-events-none absolute top-[84px] bottom-4 left-4 z-10 flex w-[212px] flex-col gap-3">
           <PartyPanel party={party} isGm={isGm} userId={user.id} />
@@ -86,6 +102,7 @@ export function BoardView({ campaign, onLeave }: { campaign: Campaign; onLeave: 
         {!isGm && ownSheet && <ActionBar campaign={campaign} member={ownSheet} />}
         <RollToasts />
 
+        {isGm && <CampaignSettingsDialog campaign={campaign} settings={settings} open={settingsOpen} onOpenChange={setSettingsOpen} onSaved={setSettings} />}
         {menu && <TokenMenu key={`${menu.x}-${menu.y}`} x={menu.x} y={menu.y} items={buildMenuItems(menu)} onClose={() => setMenu(null)} />}
       </div>
     </>

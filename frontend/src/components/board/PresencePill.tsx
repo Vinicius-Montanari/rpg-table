@@ -1,4 +1,4 @@
-import { SignOut } from '@phosphor-icons/react';
+import { Gear, SignOut } from '@phosphor-icons/react';
 import { usePresenceStore } from '../../store/usePresenceStore';
 import type { Campaign } from '../../types';
 import { CopyCode } from '../campaigns/CopyCode';
@@ -9,7 +9,7 @@ import { HudIconButton, HudPanel } from './Hud';
 
 const MAX_AVATARS = 5;
 
-export function PresencePill({ campaign, onLeave }: { campaign: Campaign; onLeave: () => void }) {
+export function PresencePill({ campaign, onLeave, onOpenSettings }: { campaign: Campaign; onLeave: () => void; onOpenSettings?: () => void }) {
   const online = usePresenceStore((s) => s.online);
   return (
     <HudPanel className="absolute top-4 right-4 z-10 flex h-[52px] items-center gap-2 pr-1.5 pl-3">
@@ -27,6 +27,11 @@ export function PresencePill({ campaign, onLeave }: { campaign: Campaign; onLeav
         {online.length > MAX_AVATARS && <span className="font-num flex h-7 items-center pl-3 text-[11px] text-muted-foreground">+{online.length - MAX_AVATARS}</span>}
       </div>
       <CopyCode code={campaign.invite_code} />
+      {onOpenSettings && (
+        <HudIconButton label="Configurar mesa" side="bottom" onClick={onOpenSettings}>
+          <Gear size={18} />
+        </HudIconButton>
+      )}
       <HudIconButton label="Sair da mesa" side="bottom" onClick={onLeave}>
         <SignOut size={18} />
       </HudIconButton>

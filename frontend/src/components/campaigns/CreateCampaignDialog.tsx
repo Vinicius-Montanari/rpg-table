@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { createCampaign } from '../../api/client';
 import { useAuthStore } from '../../store/useAuthStore';
-import type { CampaignSystem } from '../../types';
+import type { CampaignSystem, HpVisibility } from '../../types';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
@@ -9,18 +9,20 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from '@/components/ui/sonner';
 import { errorMessage } from '@/lib/errors';
+import { HpVisibilityField } from './HpVisibilityField';
 
 export function CreateCampaignDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (open: boolean) => void; onCreated: () => void }) {
   const token = useAuthStore((s) => s.token)!;
   const [name, setName] = useState('');
   const [system, setSystem] = useState<CampaignSystem>('dnd5e');
+  const [hpVisibility, setHpVisibility] = useState<HpVisibility>('bar');
   const [saving, setSaving] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setSaving(true);
     try {
-      await createCampaign(token, { name: name.trim(), system });
+      await createCampaign(token, { name: name.trim(), system, settings: { hpVisibility } });
       toast.success('Campanha criada');
       setName('');
       onOpenChange(false);
@@ -54,6 +56,7 @@ export function CreateCampaignDialog({ open, onOpenChange, onCreated }: { open: 
               </SelectContent>
             </Select>
           </Field>
+          <HpVisibilityField id="campaign-hp" value={hpVisibility} onChange={setHpVisibility} />
           <DialogFooter className="gap-2">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               Cancelar

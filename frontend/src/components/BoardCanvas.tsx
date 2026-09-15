@@ -37,7 +37,7 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
   const mapImg = useRef<HTMLImageElement | null>(null);
   const pan = useRef({ active: false, lastX: 0, lastY: 0 });
   const spaceHeld = useRef(false);
-  const drag = useRef<{ tokenId: string; worldX: number; worldY: number } | null>(null);
+  const drag = useRef<{ tokenId: string; worldX: number; worldY: number; startX: number; startY: number; moved: boolean } | null>(null);
   const fogPainting = useRef(false);
   const measure = useRef<{ a: Cell; b: Cell; dragging: boolean } | null>(null);
 
@@ -122,6 +122,7 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
         publishCenter.current();
       }
       if (s.pings !== prev.pings) dirty.current = true;
+      if (s.selectedTokenId !== prev.selectedTokenId) dirty.current = true;
     });
     // Trocar de ferramenta apaga a medida na tela.
     const unsubTool = useToolStore.subscribe((s, prev) => {
@@ -178,19 +179,25 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
         ctx.stroke();
       }
 
+      const combat = useBoardStore.getState().combat;
+      const selectedId = useMesaStore.getState().selectedTokenId;
       for (const t of tokens) {
         const size = (t.size ?? 1) * grid.size;
         let px = t.x * grid.size;
         let py = t.y * grid.size;
-        if (drag.current && drag.current.tokenId === t.id) {
+        if (drag.current?.moved && drag.current.tokenId === t.id) {
           px = drag.current.worldX;
           py = drag.current.worldY;
         }
         const cx = px + size / 2;
         const cy = py + size / 2;
+        const radius = size * 0.42;
+
+        ctx.save();
+        if (t.hidden) ctx.globalAlpha = 0.4;
         ctx.beginPath();
         ctx.fillStyle = colorFor(t.ownerId);
-        ctx.arc(cx, cy, size * 0.42, 0, Math.PI * 2);
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
         ctx.fill();
         ctx.lineWidth = 2 / c.scale;
         ctx.strokeStyle = '#0008';
@@ -213,6 +220,25 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
           ctx.fillStyle = ratio > 0.5 ? '#34D399' : ratio > 0.25 ? '#FBBF24' : '#F87171';
           ctx.fillRect(barX, barY, barW * ratio, barH);
         }
+        ctx.restore();
+
+        const ring = (extra: number, stroke: string, width: number, dash: number[] = [], glow = false) => {
+          ctx.save();
+          if (glow) {
+            ctx.shadowColor = 'rgba(169, 139, 255, 0.9)';
+            ctx.shadowBlur = 16;
+          }
+          ctx.setLineDash(dash.map((d) => d / c.scale));
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = width / c.scale;
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius + extra / c.scale, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        };
+        if (t.hidden) ring(4, 'rgba(232, 237, 246, 0.7)', 1.5, [4, 4]);
+        if (combat?.activeTokenId === t.id) ring(6, '#A98BFF', 3, [], true);
+        if (selectedId === t.id) ring(10, '#E8EDF6', 1.5, [6, 4]);
       }
 
       // Névoa (coordenadas de tela).
@@ -360,10 +386,13 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
     }
     if (e.button === 0 && tool === 'select') {
       const t = tokenAt(world.x, world.y);
-      if (t && (role === 'GM' || t.ownerId === userId)) {
-        const size = (t.size ?? 1) * useBoardStore.getState().grid.size;
-        drag.current = { tokenId: t.id, worldX: t.x * useBoardStore.getState().grid.size, worldY: t.y * useBoardStore.getState().grid.size };
-        void size;
+      if (!t) {
+        if (role === 'GM') useMesaStore.getState().selectToken(null);
+        return;
+      }
+      if (role === 'GM' || t.ownerId === userId) {
+        const g = useBoardStore.getState().grid.size;
+        drag.current = { tokenId: t.id, worldX: t.x * g, worldY: t.y * g, startX: sx, startY: sy, moved: false };
       }
     }
   }
@@ -390,6 +419,8 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
       return;
     }
     if (drag.current) {
+      if (!drag.current.moved && Math.hypot(sx - drag.current.startX, sy - drag.current.startY) <= 4) return;
+      drag.current.moved = true;
       const size = useBoardStore.getState().grid.size;
       drag.current.worldX = world.x - size / 2;
       drag.current.worldY = world.y - size / 2;
@@ -414,6 +445,13 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
       return;
     }
     if (drag.current) {
+      if (!drag.current.moved) {
+        // Clique sem arrastar: o mestre seleciona o token (a barra passa a mostrar as ações dele).
+        if (role === 'GM') useMesaStore.getState().selectToken(drag.current.tokenId);
+        drag.current = null;
+        markDirty();
+        return;
+      }
       const grid = useBoardStore.getState().grid;
       const cell = snapToCell(drag.current.worldX, drag.current.worldY, grid.size);
       useBoardStore.getState().upsertTokenPosition(drag.current.tokenId, cell.x, cell.y);
