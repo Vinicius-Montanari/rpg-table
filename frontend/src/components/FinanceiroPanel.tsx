@@ -1,9 +1,12 @@
+import { Wallet } from '@phosphor-icons/react';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { PageHeader } from '@/components/layout/PageHeader';
+
 export function FinanceiroPanel() {
   return (
-    <div className="flex h-full flex-col items-center justify-center text-center">
-      <div className="text-5xl">🚧</div>
-      <h1 className="mt-4 text-2xl font-bold">Financeiro</h1>
-      <p className="mt-2 text-zinc-400">Em Construção</p>
+    <div>
+      <PageHeader title="Financeiro" description="Planos e pagamentos da sua conta." />
+      <EmptyState icon={Wallet} title="Em breve" description="Aqui vão aparecer seu plano atual e o histórico de pagamentos." />
     </div>
   );
 }
