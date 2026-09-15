@@ -131,4 +131,14 @@ export function registerBoardHandlers(io: Server, socket: Socket) {
     io.to(roomName(campaignId)).emit('board_updated', { grid: board.grid });
     ack?.({ ok: true, grid: board.grid });
   });
+
+  // --- Apontar no mapa (qualquer membro): anéis por um instante para os outros ---
+  socket.on('map_ping', async (payload, ack?: (res: unknown) => void) => {
+    const { campaignId, x, y } = payload ?? {};
+    const valid = Number.isFinite(x) && Number.isFinite(y) && typeof x === 'number' && typeof y === 'number';
+    const role = valid ? await ensureMember(campaignId) : null;
+    if (!role) return ack?.({ ok: false });
+    socket.to(roomName(campaignId)).emit('map_ping', { x, y, userId: data.userId });
+    ack?.({ ok: true });
+  });
 }

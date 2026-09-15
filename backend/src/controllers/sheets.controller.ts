@@ -12,6 +12,7 @@ import {
 } from '../models/sheet.model.js';
 import { createTemplate, getTemplateById, listTemplatesByOwner } from '../models/sheet-template.model.js';
 import type { SheetSection } from '../sheets/templates.js';
+import { toPartyMember } from '../sheets/party.js';
 
 /** POST /api/sheets — cria ficha (pessoal se sem campaignId). */
 export async function create(request: FastifyRequest, reply: FastifyReply) {
@@ -74,6 +75,16 @@ export async function listForCampaign(
   const all = await listSheetsByCampaign(campaignId);
   const visible = role === 'GM' ? all : all.filter((s) => s.ownerId === userId || s.isPublic);
   return reply.status(200).send({ sheets: visible });
+}
+
+/** GET /api/campaigns/:id/party — resumo de todos os personagens, para o painel do grupo. */
+export async function listParty(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+  const campaignId = request.params.id;
+  const role = await getMemberRole(campaignId, request.authUser!.id);
+  if (!role) return reply.status(403).send({ error: 'Você não participa desta campanha' });
+
+  const sheets = await listSheetsByCampaign(campaignId);
+  return reply.status(200).send({ party: sheets.map(toPartyMember) });
 }
 
 /** GET /api/sheets/:id */

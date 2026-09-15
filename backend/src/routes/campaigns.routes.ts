@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { authenticate } from '../middlewares/authenticate.js';
 import { create, join, list, remove } from '../controllers/campaigns.controller.js';
 import { uploadImage, uploadMap } from '../controllers/upload.controller.js';
-import { listForCampaign } from '../controllers/sheets.controller.js';
+import { listForCampaign, listParty } from '../controllers/sheets.controller.js';
 import {
   create as createMonster,
   list as listMonsters,
@@ -23,6 +23,7 @@ export async function campaignRoutes(app: FastifyInstance) {
   app.post('/:id/map', uploadMap);
   app.post('/:id/image', uploadImage);
   app.get('/:id/sheets', listForCampaign);
+  app.get('/:id/party', listParty);
 
   // Bestiário (monstros/boss)
   app.get('/:id/monsters', listMonsters);

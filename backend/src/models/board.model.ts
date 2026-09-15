@@ -19,6 +19,8 @@ export interface Token {
   size?: number;
   /** Vínculo opcional com uma ficha de personagem (Fase 4). */
   characterSheetId?: string;
+  /** Criatura do bestiário que originou o token. */
+  monsterId?: string;
 }
 
 export interface BoardState {
