@@ -4,6 +4,7 @@ import type {
   Campaign,
   CharacterSheet,
   Monster,
+  PartyMember,
   SheetSection,
   SheetTemplateInfo,
 } from '../types';
@@ -71,6 +72,10 @@ export function updateSheet(token: string, id: string, patch: Partial<CharacterS
 
 export function listCampaignSheets(token: string, campaignId: string) {
   return request<{ sheets: CharacterSheet[] }>(`/api/campaigns/${campaignId}/sheets`, {}, token);
+}
+
+export function listParty(token: string, campaignId: string) {
+  return request<{ party: PartyMember[] }>(`/api/campaigns/${campaignId}/party`, {}, token);
 }
 
 // --- Fichas pessoais + templates ---

@@ -13,6 +13,7 @@ export interface Token {
   ownerId: string;
   size?: number; // em células (1 = 1x1)
   characterSheetId?: string; // vínculo com a ficha (Fase 4)
+  monsterId?: string; // criatura do bestiário
 }
 
 export interface Attribute {
@@ -133,4 +134,15 @@ export interface Campaign {
   system: CampaignSystem;
   created_at: string;
   role: CampaignRole;
+}
+
+/** Resumo de um personagem para o painel do grupo (GET /api/campaigns/:id/party). */
+export interface PartyMember {
+  sheetId: string;
+  ownerId: string;
+  name: string;
+  summary: string | null;
+  ac: number | null;
+  hp: HpStat | null;
+  hpPercent: number | null;
 }

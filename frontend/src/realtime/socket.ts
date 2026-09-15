@@ -2,7 +2,9 @@ import { io, type Socket } from 'socket.io-client';
 import { API_BASE } from '../config';
 import { useBoardStore } from '../store/useBoardStore';
 import { usePresenceStore, type OnlineUser } from '../store/usePresenceStore';
-import { useChatStore, nextId } from '../store/useChatStore';
+import { useChatStore, nextId, type ChatEntry } from '../store/useChatStore';
+import { useAuthStore } from '../store/useAuthStore';
+import { useMesaStore } from '../store/useMesaStore';
 import type { BoardState, FogReveal, GridConfig, Token } from '../types';
 
 let socket: Socket | null = null;
@@ -61,6 +63,7 @@ export function connectToCampaign(token: string, campaignId: string): Socket {
       (p.messages ?? []).map((m) => ({
         id: nextId(),
         kind: m.type,
+        userId: m.userId,
         username: m.username,
         content: m.content,
         formula: m.roll?.formula,
@@ -69,13 +72,16 @@ export function connectToCampaign(token: string, campaignId: string): Socket {
       })),
     );
   });
-  socket.on('chat_message', (m: any) =>
-    useChatStore.getState().add({ id: nextId(), kind: 'chat', username: m.username, content: m.content }),
-  );
+  const arrive = (entry: ChatEntry) => {
+    useChatStore.getState().add(entry);
+    useMesaStore.getState().receiveChat(entry, useAuthStore.getState().user?.id);
+  };
+  socket.on('chat_message', (m: any) => arrive({ id: nextId(), kind: 'chat', userId: m.userId, username: m.username, content: m.content }));
   socket.on('dice_result', (m: any) =>
-    useChatStore.getState().add({
+    arrive({
       id: nextId(),
       kind: 'dice',
+      userId: m.userId,
       username: m.username,
       content: m.content,
       formula: m.roll?.formula,
@@ -84,14 +90,11 @@ export function connectToCampaign(token: string, campaignId: string): Socket {
     }),
   );
   socket.on('whisper_message', (m: any) =>
-    useChatStore.getState().add({
-      id: nextId(),
-      kind: 'whisper',
-      username: m.username,
-      content: m.content,
-      to: m.to,
-    }),
+    arrive({ id: nextId(), kind: 'whisper', userId: m.userId, username: m.username, content: m.content, to: m.to }),
   );
+
+  // --- Apontar no mapa ---
+  socket.on('map_ping', (p: { x: number; y: number }) => useMesaStore.getState().addPing(p.x, p.y, false));
 
   return socket;
 }
@@ -105,6 +108,7 @@ export function disconnect() {
   useBoardStore.getState().reset();
   usePresenceStore.getState().reset();
   useChatStore.getState().reset();
+  useMesaStore.getState().reset();
 }
 
 // --- Emissores ---
@@ -131,6 +135,9 @@ export function emitSendMessage(campaignId: string, content: string) {
 }
 export function emitUpdateSheetStat(campaignId: string, sheetId: string, current: number, max?: number) {
   socket?.emit('update_sheet_stat', { campaignId, sheetId, current, max });
+}
+export function emitMapPing(campaignId: string, x: number, y: number) {
+  socket?.emit('map_ping', { campaignId, x, y });
 }
 
 // Auxílio de desenvolvimento/validação: expõe ações e estado no window (somente DEV).

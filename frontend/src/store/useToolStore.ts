@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type Tool = 'select' | 'fog';
+export type Tool = 'select' | 'fog' | 'measure' | 'ping';
 
 interface ToolState {
   tool: Tool;

@@ -7,6 +7,7 @@ export interface ChatEntry {
   kind: ChatKind;
   username: string;
   content: string;
+  userId?: string;
   formula?: string;
   total?: number;
   rolls?: number[];
