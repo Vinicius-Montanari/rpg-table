@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Heart } from '@phosphor-icons/react';
 import { useAuthStore } from '../store/useAuthStore';
 import { createSheet, updateSheet } from '../api/client';
 import { SRD_RACES, SRD_CLASSES, SRD_SKILLS, SRD_BACKGROUNDS } from '../data/srdData';
+import { SPELL_SLOTS_LEVEL_1, weaponAttackField } from '../data/srdCombat';
 import type { SheetSection, SheetField } from '../types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -153,11 +154,24 @@ export function CharacterWizardModal({ campaignId, onClose, onCreated }: Props) 
       value: eq,
     }));
 
+    // Armas do equipamento inicial viram ataques roláveis; conjuradores ganham os espaços de 1º nível.
+    const combatMods = { FOR: getModifier(getFinalScore('FOR')), DES: getModifier(getFinalScore('DES')) };
+    const attackFields = currentClass.defaultEquipment
+      .map((eq, i) => weaponAttackField(eq, i, combatMods))
+      .filter((f): f is SheetField => f !== null);
+    const slotCount = SPELL_SLOTS_LEVEL_1[classKey] ?? 0;
+    const slotSections: SheetSection[] =
+      slotCount > 0
+        ? [{ id: 'sec_slots', title: 'Espaços de magia', fields: [{ id: 'espacos_nivel_1', label: '1º nível', type: 'resource', value: slotCount, max: slotCount, spellSlotLevel: 1 }] }]
+        : [];
+
     return [
       { id: 'sec_attrs', title: 'Atributos de Habilidade', fields: attrFields },
       { id: 'sec_skills', title: 'Perícias & Modificadores', fields: skillFields },
+      { id: 'sec_attacks', title: 'Ataques', fields: attackFields },
       { id: 'sec_traits', title: 'Características do Personagem', fields: traitFields },
       { id: 'sec_equip', title: 'Equipamentos Iniciais', fields: equipFields },
+      ...slotSections,
     ];
   }
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getSheet, saveSheetTemplate, updateSheet } from '../../api/client';
 import { useAuthStore } from '../../store/useAuthStore';
+import { useSheetCache } from '../../store/useSheetCache';
 import { emitSendMessage, emitUpdateSheetStat } from '../../realtime/socket';
 import { buildAttributeRoll } from '../../sheets/clickToRoll';
 import type { CharacterSheet, HpStat, SheetField, SheetFieldType, SheetSection } from '../../types';
@@ -31,9 +32,26 @@ export function useSheetEditor(sheetId: string, mode: SheetMode, campaignId?: st
         setSheet(r.sheet);
         setSections(r.sheet.sections ?? []);
         setHpState(r.sheet.derivedStats?.hp ?? { current: 0, max: 0 });
+        useSheetCache.getState().put(r.sheet);
       })
       .catch((e) => setLoadError(errorMessage(e, 'Não foi possível carregar a ficha.')));
   }, [sheetId, token]);
+
+  // A versão local (inclusive não salva) fica no cache, para a barra usar os valores que a pessoa vê.
+  useEffect(() => {
+    if (sheet) useSheetCache.getState().put({ ...sheet, sections, derivedStats: { ...sheet.derivedStats, hp } });
+  }, [sheet, sections, hp]);
+
+  // Gasto feito pela barra (espaço de magia, item) entra na ficha aberta sem marcar alteração.
+  useEffect(
+    () =>
+      useSheetCache.subscribe((state, prev) => {
+        const p = state.lastPatch;
+        if (!p || p === prev.lastPatch || p.sheetId !== sheetId) return;
+        setSections((current) => current.map((s) => ({ ...s, fields: s.fields.map((f) => (f.id === p.fieldId ? { ...f, ...p.patch } : f)) })));
+      }),
+    [sheetId],
+  );
 
   function setHp(next: HpStat) {
     setHpState(next);
@@ -48,8 +66,15 @@ export function useSheetEditor(sheetId: string, mode: SheetMode, campaignId?: st
   function addField(si: number, label: string, type: SheetFieldType) {
     if (!label.trim()) return;
     const id = `f_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
-    const base: SheetField = { id, label: label.trim(), type, value: type === 'checkbox' ? false : type === 'number' ? 0 : '' };
+    const base: SheetField = { id, label: label.trim(), type };
+    if (type === 'checkbox') base.value = false;
+    if (type === 'number' || type === 'resource') base.value = 0;
+    if (type === 'text' || type === 'longtext') base.value = '';
     if (type === 'attribute' || type === 'skill') base.modifier = 0;
+    if (type === 'resource') base.max = 0;
+    if (type === 'attack') base.attackBonus = 0;
+    if (type === 'spell') base.spellLevel = 0;
+    if (type === 'item') base.quantity = 1;
     setSections((prev) => prev.map((s, i) => (i !== si ? s : { ...s, fields: [...s.fields, base] })));
     setDirty(true);
   }
