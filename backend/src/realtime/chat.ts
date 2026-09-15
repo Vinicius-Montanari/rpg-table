@@ -6,6 +6,7 @@ import { getRecentMessages, saveMessage, type ChatMessage } from '../models/chat
 import { roomName, type SocketData } from './socket.js';
 
 const WHISPER_REGEX = /^\/w\s+(\S+)\s+([\s\S]+)$/;
+const GM_ROLL_REGEX = /^\/(gmroll|gr)\b/;
 
 /** Garante que o username do socket está carregado (lazy, uma vez). */
 async function ensureUsername(data: SocketData): Promise<string> {
@@ -36,6 +37,7 @@ export function registerChatHandlers(io: Server, socket: Socket) {
   socket.on('send_message', async (payload, ack?: (res: unknown) => void) => {
     const campaignId: string | undefined = payload?.campaignId;
     const content: string = typeof payload?.content === 'string' ? payload.content : '';
+    const label = typeof payload?.label === 'string' && payload.label.trim() ? payload.label.trim().slice(0, 80) : undefined;
 
     if (!campaignId || !data.campaigns.has(campaignId)) {
       ack?.({ ok: false, error: 'Você não está nesta sala' });
@@ -55,11 +57,30 @@ export function registerChatHandlers(io: Server, socket: Socket) {
       createdAt: new Date(),
     };
 
+    // --- Rolagem secreta (/gmroll ou /gr): só quem rolou e o mestre ---
+    if (GM_ROLL_REGEX.test(content.trim())) {
+      try {
+        const roll = rollDice(content.trim().replace(GM_ROLL_REGEX, '/r'));
+        const gmId = await getGmId(campaignId);
+        const recipients = [...new Set([data.userId, ...(gmId ? [gmId] : [])])];
+        const message: ChatMessage = { ...base, type: 'dice', content, roll, recipients, secret: true, ...(label ? { label } : {}) };
+        await saveMessage(message);
+        const allowed = new Set(recipients);
+        for (const s of await io.in(room).fetchSockets()) {
+          if (allowed.has((s.data as SocketData).userId)) s.emit('dice_result', message);
+        }
+        ack?.({ ok: true });
+      } catch (err) {
+        ack?.({ ok: false, error: err instanceof DiceError ? err.message : 'Rolagem inválida' });
+      }
+      return;
+    }
+
     // --- Rolagem de dados (/r ou /roll) ---
     if (isDiceCommand(content)) {
       try {
         const roll = rollDice(content);
-        const message: ChatMessage = { ...base, type: 'dice', content, roll };
+        const message: ChatMessage = { ...base, type: 'dice', content, roll, ...(label ? { label } : {}) };
         await saveMessage(message);
         io.to(room).emit('dice_result', message);
         ack?.({ ok: true });

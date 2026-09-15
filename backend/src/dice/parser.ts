@@ -10,8 +10,8 @@ export const MAX_DICE = 100;
 /** Limite máximo de faces — proteção adicional contra abuso. */
 export const MAX_FACES = 1000;
 
-/** Regex padrão de RPG: /r 2d20+5, /roll 1d6-2, etc. */
-const DICE_REGEX = /^\/r(?:oll)?\s+(\d+)d(\d+)(?:([-+]\d+))?$/;
+/** Regex padrão de RPG: /r 2d20+5, /roll 1d6-2, /r 2d20kh1+5 (mantém o maior). */
+const DICE_REGEX = /^\/r(?:oll)?\s+(\d+)d(\d+)(?:k([hl])(\d+))?([-+]\d+)?$/;
 
 /** Detecta se uma string é um comando de rolagem (válido ou não). */
 export function isDiceCommand(input: string): boolean {
@@ -23,6 +23,8 @@ export interface RollResult {
   rolls: number[];
   modifier: number;
   formula: string;
+  /** Dados que entraram no total quando a fórmula usa kh/kl. */
+  kept?: number[];
 }
 
 /** Erro de rolagem inválida (formato ou valores fora dos limites). */
@@ -46,7 +48,9 @@ export function rollDice(input: string): RollResult {
 
   const count = Number(match[1]);
   const faces = Number(match[2]);
-  const modifier = match[3] ? Number(match[3]) : 0;
+  const keepMode = match[3] as 'h' | 'l' | undefined;
+  const keepCount = match[4] ? Number(match[4]) : 0;
+  const modifier = match[5] ? Number(match[5]) : 0;
 
   if (count < 1) {
     throw new DiceError('Quantidade de dados deve ser ao menos 1.');
@@ -60,6 +64,9 @@ export function rollDice(input: string): RollResult {
   if (faces > MAX_FACES) {
     throw new DiceError(`Número de faces excede o limite de ${MAX_FACES}.`);
   }
+  if (keepMode && (keepCount < 1 || keepCount > count)) {
+    throw new DiceError('A quantidade de dados mantidos deve ficar entre 1 e a quantidade rolada.');
+  }
 
   const rolls: number[] = [];
   for (let i = 0; i < count; i++) {
@@ -67,9 +74,10 @@ export function rollDice(input: string): RollResult {
     rolls.push(randomInt(1, faces + 1));
   }
 
-  const total = rolls.reduce((acc, n) => acc + n, 0) + modifier;
+  const kept = keepMode ? [...rolls].sort((a, b) => (keepMode === 'h' ? b - a : a - b)).slice(0, keepCount) : undefined;
+  const total = (kept ?? rolls).reduce((acc, n) => acc + n, 0) + modifier;
   const modPart = modifier === 0 ? '' : modifier > 0 ? `+${modifier}` : `${modifier}`;
-  const formula = `${count}d${faces}${modPart}`;
+  const formula = `${count}d${faces}${keepMode ? `k${keepMode}${keepCount}` : ''}${modPart}`;
 
-  return { total, rolls, modifier, formula };
+  return kept ? { total, rolls, modifier, formula, kept } : { total, rolls, modifier, formula };
 }

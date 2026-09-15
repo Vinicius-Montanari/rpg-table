@@ -13,6 +13,10 @@ export interface ChatMessage {
   roll?: RollResult;
   /** Destinatários autorizados a ver (apenas type='whisper'). */
   recipients?: string[];
+  /** Nome da ação que gerou a rolagem ("Adaga — acerto"). */
+  label?: string;
+  /** Rolagem feita com /gmroll: só quem rolou e o mestre veem. */
+  secret?: boolean;
   createdAt: Date;
 }
 
@@ -41,8 +45,7 @@ export async function saveMessage(message: ChatMessage): Promise<ChatMessage> {
 
 /**
  * Retorna as últimas mensagens (até 50) de uma campanha, em ordem cronológica,
- * respeitando a privacidade dos sussurros: um sussurro só aparece para quem está
- * na lista de `recipients`.
+ * respeitando a privacidade: mensagem com recipients (sussurro, /gmroll) só aparece para quem está na lista.
  */
 export async function getRecentMessages(
   campaignId: string,
@@ -53,7 +56,7 @@ export async function getRecentMessages(
   const docs = await col
     .find({
       campaignId,
-      $or: [{ type: { $ne: 'whisper' } }, { recipients: userId }],
+      $or: [{ recipients: { $exists: false } }, { recipients: userId }],
     })
     .sort({ createdAt: -1 })
     .limit(limit)
