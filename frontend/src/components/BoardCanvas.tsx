@@ -365,9 +365,10 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
   const cursor = tool === 'fog' && role === 'GM' ? 'cell' : 'grab';
 
   return (
-    <div className="relative min-w-0 flex-1 overflow-hidden bg-zinc-950" ref={wrapRef}>
+    <div className="absolute inset-0 overflow-hidden bg-background" ref={wrapRef}>
       <canvas
         ref={canvasRef}
+        aria-label="Mapa da mesa. Role para dar zoom; arraste com o botão do meio, ou com Espaço pressionado, para mover a vista."
         className="absolute inset-0 block"
         style={{ cursor }}
         onMouseDown={onMouseDown}
@@ -377,9 +378,6 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
         onDoubleClick={onDoubleClick}
         onContextMenu={onCtxMenu}
       />
-      <div className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-zinc-600">
-        scroll = zoom · meio/Espaço+arrastar = pan · arrastar = mover (snap) · 2 cliques = ficha · botão direito = menu
-      </div>
     </div>
   );
 }

@@ -4,7 +4,7 @@
  */
 
 /** Arquivos da mesa que ainda usam hex cravado; saem da lista na etapa 2. */
-export const LEGACY_HEX_FILES = ['TopBar.tsx', 'LeftPanel.tsx', 'RightPanel.tsx', 'ChatPanel.tsx'];
+export const LEGACY_HEX_FILES = ['RightPanel.tsx', 'ChatPanel.tsx'];
 
 /** Onde `font-display` pode aparecer fora de uma tag (strings de cn). */
 const DISPLAY_FILES = ['components/ui/dialog.tsx', 'components/ui/alert-dialog.tsx'];

@@ -137,6 +137,16 @@
   .kn-overlay {
     background: hsl(0 0% 0% / 0.8);
   }
+
+  /* Painel flutuante sobre o mapa: a única exceção à regra 6 (superfície com alfa branco some sobre imagem). */
+  .kn-hud {
+    background: rgba(6, 11, 19, 0.84);
+    backdrop-filter: blur(14px) saturate(1.15);
+    -webkit-backdrop-filter: blur(14px) saturate(1.15);
+    border: 1px solid rgba(255, 255, 255, 0.085);
+    border-radius: 14px;
+    box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.55);
+  }
 }
 
 /* ───── Legado da mesa: classes usadas por TopBar, LeftPanel, RightPanel e ChatPanel. Sai na etapa 2. ───── */
