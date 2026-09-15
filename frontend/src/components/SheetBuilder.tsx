@@ -1,13 +1,27 @@
 import { useEffect, useState } from 'react';
+import { DiceFive, FloppyDisk, Plus, X } from '@phosphor-icons/react';
 import { getSheet, saveSheetTemplate, updateSheet } from '../api/client';
 import { useAuthStore } from '../store/useAuthStore';
 import { emitSendMessage, emitUpdateSheetStat } from '../realtime/socket';
 import { buildAttributeRoll } from '../sheets/clickToRoll';
 import type { CharacterSheet, SheetField, SheetFieldType, SheetSection } from '../types';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Field } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import { toast } from '@/components/ui/sonner';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { askText } from '@/lib/dialogs';
+import { errorMessage } from '@/lib/errors';
+import { sheetSystemLabel } from '@/lib/sheetLabels';
+import { cn } from '@/lib/utils';
 
 interface Props {
   sheetId: string;
-  /** 'board' = dentro da mesa (rola no chat, HP via socket); 'library' = biblioteca pessoal. */
+  /** 'board' = dentro da mesa (rola no chat, PV via socket); 'library' = biblioteca pessoal. */
   mode: 'board' | 'library';
   campaignId?: string;
   onClose: () => void;
@@ -19,26 +33,29 @@ const FIELD_TYPES: { v: SheetFieldType; label: string }[] = [
   { v: 'longtext', label: 'Texto longo' },
   { v: 'attribute', label: 'Atributo (rolável)' },
   { v: 'skill', label: 'Perícia (rolável)' },
-  { v: 'checkbox', label: 'Sim/Não' },
+  { v: 'checkbox', label: 'Sim ou não' },
 ];
 
 const ATTRIBUTE_HINTS: Record<string, string> = {
-  FOR: 'Força: dano de armas corpo a corpo e testes de atletismo.',
-  DES: 'Destreza: iniciativa, acerto com armas ágeis/arcos e esquiva.',
+  FOR: 'Força: dano corpo a corpo e testes de Atletismo.',
+  DES: 'Destreza: iniciativa, armas ágeis e à distância, esquiva.',
   CON: 'Constituição: resistência física e pontos de vida.',
-  INT: 'Inteligência: conhecimentos arcanos, história e investigação.',
-  SAB: 'Sabedoria: percepção passiva, intuição e feitiços divinos.',
-  CAR: 'Carisma: persuasão, enganação e feitiços de bardo/sorcerer.',
+  INT: 'Inteligência: conhecimento arcano, história e investigação.',
+  SAB: 'Sabedoria: percepção, intuição e magia divina.',
+  CAR: 'Carisma: persuasão, enganação e magia de bardo e feiticeiro.',
 };
+
+const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+const isNumeric = (t: SheetFieldType) => t === 'number' || t === 'resource';
 
 export function SheetBuilder({ sheetId, mode, campaignId, onClose }: Props) {
   const token = useAuthStore((s) => s.token)!;
   const [sheet, setSheet] = useState<CharacterSheet | null>(null);
   const [sections, setSections] = useState<SheetSection[]>([]);
   const [hp, setHp] = useState({ current: 0, max: 0 });
-  const [error, setError] = useState('');
-  const [saved, setSaved] = useState(false);
-  const [rollResult, setRollResult] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     getSheet(token, sheetId)
@@ -47,16 +64,12 @@ export function SheetBuilder({ sheetId, mode, campaignId, onClose }: Props) {
         setSections(r.sheet.sections ?? []);
         setHp(r.sheet.derivedStats?.hp ?? { current: 0, max: 0 });
       })
-      .catch((e) => setError(e instanceof Error ? e.message : 'Erro ao carregar'));
+      .catch((e) => setLoadError(errorMessage(e, 'Não foi possível carregar a ficha.')));
   }, [sheetId, token]);
 
   function patchField(si: number, fi: number, patch: Partial<SheetField>) {
-    setSections((prev) =>
-      prev.map((s, i) =>
-        i !== si ? s : { ...s, fields: s.fields.map((f, j) => (j !== fi ? f : { ...f, ...patch })) },
-      ),
-    );
-    setSaved(false);
+    setSections((prev) => prev.map((s, i) => (i !== si ? s : { ...s, fields: s.fields.map((f, j) => (j !== fi ? f : { ...f, ...patch })) })));
+    setDirty(true);
   }
 
   function addField(si: number, label: string, type: SheetFieldType) {
@@ -65,200 +78,171 @@ export function SheetBuilder({ sheetId, mode, campaignId, onClose }: Props) {
     const base: SheetField = { id, label: label.trim(), type, value: type === 'checkbox' ? false : type === 'number' ? 0 : '' };
     if (type === 'attribute' || type === 'skill') base.modifier = 0;
     setSections((prev) => prev.map((s, i) => (i !== si ? s : { ...s, fields: [...s.fields, base] })));
-    setSaved(false);
+    setDirty(true);
   }
 
   function removeField(si: number, fi: number) {
     setSections((prev) => prev.map((s, i) => (i !== si ? s : { ...s, fields: s.fields.filter((_, j) => j !== fi) })));
-    setSaved(false);
+    setDirty(true);
   }
 
   function addSection(title: string) {
     if (!title.trim()) return;
     setSections((prev) => [...prev, { id: `s_${Date.now()}`, title: title.trim(), fields: [] }]);
-    setSaved(false);
+    setDirty(true);
   }
 
   function roll(label: string, mod: number) {
     const cmd = buildAttributeRoll(mod);
     if (mode === 'board' && campaignId) {
       emitSendMessage(campaignId, cmd);
-      setRollResult(`🎯 Rolado no chat: ${label} (${cmd.replace('/r ', '')})`);
+      toast(`${label}: rolado no chat`, { description: cmd.replace('/r ', '') });
     } else {
       const d20 = 1 + Math.floor(Math.random() * 20);
-      setRollResult(`🎯 Teste de ${label}: 1d20${mod >= 0 ? '+' : ''}${mod} = ${d20 + mod} (d20 = ${d20})`);
+      toast(`Teste de ${label}: ${d20 + mod}`, { description: `1d20${signed(mod)} (d20 = ${d20})` });
     }
   }
 
   async function save() {
+    setSaving(true);
     try {
       await updateSheet(token, sheetId, { sections, derivedStats: { hp } });
       if (mode === 'board' && campaignId) emitUpdateSheetStat(campaignId, sheetId, hp.current, hp.max);
-      setSaved(true);
+      setDirty(false);
+      toast.success('Ficha salva');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Erro ao salvar');
+      toast.error(errorMessage(e, 'Não foi possível salvar a ficha.'));
+    } finally {
+      setSaving(false);
     }
   }
 
   async function saveAsTemplate() {
-    const name = prompt('Nome do modelo:');
+    const name = await askText({
+      title: 'Salvar como modelo',
+      label: 'Nome do modelo',
+      description: 'O modelo guarda as seções e os campos desta ficha para criar outras iguais.',
+      placeholder: 'Minha ficha de Tormenta20',
+      confirmLabel: 'Salvar modelo',
+    });
     if (!name) return;
     try {
       await saveSheetTemplate(token, name, sections);
-      alert('Modelo salvo com sucesso!');
+      toast.success(`Modelo "${name}" salvo`);
     } catch (e) {
-      alert(e instanceof Error ? e.message : 'Erro ao salvar modelo');
+      toast.error(errorMessage(e, 'Não foi possível salvar o modelo.'));
     }
   }
 
-  // Separa a seção de Atributos Principais (se existir) dos demais
   const attrSection = sections.find((s) => s.title.toLowerCase().includes('atributo'));
   const otherSections = sections.filter((s) => s !== attrSection);
+  const hpPercent = hp.max > 0 ? Math.max(0, Math.min(100, (hp.current / hp.max) * 100)) : 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4" onClick={onClose}>
-      <div
-        className="flex max-h-[90vh] w-[720px] flex-col rounded-2xl border border-white/[0.07] bg-[#060C14] shadow-2xl overflow-hidden relative"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Topo do Grimório */}
-        <div className="flex items-center justify-between border-b border-white/[0.07] bg-white/[0.02] px-6 py-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#A98BFF]/30 bg-[#A98BFF]/10 text-xl text-[#A98BFF]">
-              📜
-            </div>
-            <div>
-              <h2 className="font-display text-lg font-semibold text-[#E8EDF6]">
-                {sheet?.name ?? 'Grimório do Personagem'}
-              </h2>
-              <div className="flex items-center gap-2">
-                <span className="tag text-[10px] font-mono text-[#B4BECC] border-white/[0.07]">
-                  {sheet?.templateKey === 'dnd5e' ? 'Sistema D&D 5ª Edição' : sheet?.system || 'Sistema Custom'}
-                </span>
-              </div>
-            </div>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-2xl p-0">
+        <DialogHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0 border-b border-border/60 px-6 py-4 pr-14">
+          <div className="min-w-0">
+            <DialogTitle className="truncate">{sheet?.name ?? 'Ficha'}</DialogTitle>
+            <DialogDescription>{sheet ? sheetSystemLabel(sheet) : 'Carregando…'}</DialogDescription>
           </div>
-
-          <div className="flex items-center gap-2">
-            <button className="btn btn-ghost text-xs" onClick={saveAsTemplate} disabled={!sheet}>
-              💾 Salvar Modelo
-            </button>
-            <button className={`btn ${saved ? 'btn-ghost text-[#34D399]' : 'btn-accent'} text-xs`} onClick={save} disabled={!sheet}>
-              {saved ? '✓ Salvo' : 'Guardar Ficha'}
-            </button>
-            <button className="btn btn-ghost text-xs px-2.5" onClick={onClose}>
-              ✕
-            </button>
+          <div className="flex shrink-0 gap-2">
+            <Button variant="ghost" size="sm" onClick={saveAsTemplate} disabled={!sheet}>
+              <FloppyDisk size={16} />
+              Salvar como modelo
+            </Button>
+            <Button size="sm" onClick={save} disabled={!sheet || saving || !dirty}>
+              {saving ? 'Salvando…' : dirty ? 'Salvar ficha' : 'Salvo'}
+            </Button>
           </div>
-        </div>
+        </DialogHeader>
 
-        {/* Notificações e Alertas */}
-        {error && <div className="bg-red-950/40 border-b border-red-500/30 px-6 py-2 text-xs text-red-300">{error}</div>}
-        {rollResult && (
-          <div className="bg-[#A98BFF]/10 border-b border-[#A98BFF]/30 px-6 py-2.5 text-xs font-semibold text-[#A98BFF] flex items-center justify-between">
-            <span>{rollResult}</span>
-            <span className="text-[10px] text-[#B4BECC] font-mono">1-Click Roll</span>
-          </div>
-        )}
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+          {loadError && (
+            <p role="alert" className="text-sm text-destructive">
+              {loadError}
+            </p>
+          )}
 
-        {/* Conteúdo do Grimório */}
-        <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-6">
-          {/* Status Vital: HP Bar */}
-          <div className="rounded-xl border border-red-500/20 bg-gradient-to-r from-red-950/30 via-white/[0.02] to-white/[0.02] p-4 shadow-lg">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-red-400 flex items-center gap-1.5">
-                ❤️ Pontos de Vida (HP)
-              </span>
-              <span className="text-xs font-num text-[#B4BECC]">
-                {hp.current} / {hp.max} PVs
+          <section className="rounded-2xl border border-border/60 bg-card p-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[15px] font-semibold">Pontos de vida</h3>
+              <span className="font-num text-sm text-muted-foreground">
+                {hp.current} / {hp.max}
               </span>
             </div>
-
-            <div className="flex items-center gap-3 mb-3">
-              <div className="flex items-center gap-1">
-                <span className="text-xs text-[#7C8899]">Atual:</span>
-                <input
+            <div className="mt-3 flex flex-wrap items-end gap-3">
+              <Field id="hp-current" label="Atuais" className="w-28">
+                <Input
+                  id="hp-current"
                   type="number"
-                  className="input w-20 text-center font-num font-bold text-[#34D399]"
+                  className="font-num"
                   value={hp.current}
                   onChange={(e) => {
                     setHp({ ...hp, current: Number(e.target.value) });
-                    setSaved(false);
+                    setDirty(true);
                   }}
                 />
-              </div>
-              <span className="text-[#7C8899] font-bold">/</span>
-              <div className="flex items-center gap-1">
-                <span className="text-xs text-[#7C8899]">Máximo:</span>
-                <input
+              </Field>
+              <Field id="hp-max" label="Máximos" className="w-28">
+                <Input
+                  id="hp-max"
                   type="number"
-                  className="input w-20 text-center font-num font-bold text-[#E8EDF6]"
+                  className="font-num"
                   value={hp.max}
                   onChange={(e) => {
                     setHp({ ...hp, max: Number(e.target.value) });
-                    setSaved(false);
+                    setDirty(true);
                   }}
                 />
-              </div>
+              </Field>
             </div>
-
-            {/* Barra Visual de Vida */}
-            <div className="h-3 overflow-hidden rounded-full bg-black/40 border border-white/[0.07] p-0.5 shadow-inner">
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-red-600 via-emerald-600 to-[#34D399] transition-all duration-300"
-                style={{ width: `${hp.max > 0 ? Math.max(0, Math.min(100, (hp.current / hp.max) * 100)) : 0}%` }}
+                className={cn('h-full rounded-full transition-all', hpPercent > 50 ? 'bg-success' : hpPercent > 25 ? 'bg-warning' : 'bg-destructive')}
+                style={{ width: `${hpPercent}%` }}
               />
             </div>
-          </div>
+          </section>
 
-          {/* Seção Especial: Atributos Principais (Rune Cards) */}
           {attrSection && (
-            <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-4">
-              <h3 className="text-xs font-semibold text-[#A98BFF] mb-3">
-                ⚔️ Atributos de Habilidade (Clique para Rolar)
-              </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
+            <section>
+              <h3 className="text-[15px] font-semibold">{attrSection.title}</h3>
+              <p className="mb-3 text-xs text-muted-foreground">Clique num atributo para rolar um teste.</p>
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
                 {attrSection.fields.map((f) => {
-                  const labelUpper = f.label.substring(0, 3).toUpperCase();
-                  const hint = ATTRIBUTE_HINTS[labelUpper] || `${f.label}: clique para realizar um teste.`;
+                  const key = f.label.substring(0, 3).toUpperCase();
                   const mod = f.modifier ?? 0;
-                  const modFormatted = mod >= 0 ? `+${mod}` : `${mod}`;
                   return (
-                    <div
-                      key={f.id}
-                      title={hint}
-                      className="rune-card group cursor-pointer"
-                      onClick={() => roll(f.label, mod)}
-                    >
-                      <span className="text-[10px] font-semibold text-[#A98BFF]">
-                        {f.label}
-                      </span>
-                      <span className="font-num text-xl font-bold text-[#E8EDF6] my-1 group-hover:scale-110 transition-transform">
-                        {modFormatted}
-                      </span>
-                      <span className="text-[10px] font-num text-[#7C8899]">
-                        Base: {String(f.value ?? 10)}
-                      </span>
-                      <span className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 text-[10px] text-[#A98BFF] transition-opacity">
-                        🎲
-                      </span>
-                    </div>
+                    <Tooltip key={f.id}>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          onClick={() => roll(f.label, mod)}
+                          className="flex flex-col items-center rounded-xl border border-border/60 bg-card px-2 py-3 transition-colors hover:border-primary/40"
+                        >
+                          <span className="text-xs text-muted-foreground">{f.label}</span>
+                          <span className="font-num text-xl font-semibold">{signed(mod)}</span>
+                          <span className="font-num text-[11px] text-muted-foreground">{String(f.value ?? 10)}</span>
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent>{ATTRIBUTE_HINTS[key] ?? `${f.label}: clique para testar.`}</TooltipContent>
+                    </Tooltip>
                   );
                 })}
               </div>
-            </div>
+            </section>
           )}
 
-          {/* Demais Seções de Campos */}
           {otherSections.map((section) => {
-            const originalIndex = sections.indexOf(section);
+            const index = sections.indexOf(section);
             return (
               <SectionView
                 key={section.id}
                 section={section}
-                onPatch={(fi, p) => patchField(originalIndex, fi, p)}
-                onRemove={(fi) => removeField(originalIndex, fi)}
-                onAddField={(label, type) => addField(originalIndex, label, type)}
+                onPatch={(fi, p) => patchField(index, fi, p)}
+                onRemove={(fi) => removeField(index, fi)}
+                onAddField={(label, type) => addField(index, label, type)}
                 onRoll={(f) => roll(f.label, f.modifier ?? 0)}
               />
             );
@@ -266,8 +250,8 @@ export function SheetBuilder({ sheetId, mode, campaignId, onClose }: Props) {
 
           <AddSection onAdd={addSection} />
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -288,114 +272,94 @@ function SectionView({
   const [type, setType] = useState<SheetFieldType>('number');
 
   return (
-    <div className="rounded-xl border border-amber-500/15 bg-zinc-950/60 p-4 shadow-md">
-      <h3 className="font-fantasy text-xs font-bold uppercase tracking-wider text-amber-400 mb-3 pb-1 border-b border-amber-500/10">
-        {section.title}
-      </h3>
-      <div className="flex flex-col gap-2.5">
+    <section className="rounded-2xl border border-border/60 bg-card p-4">
+      <h3 className="text-[15px] font-semibold">{section.title}</h3>
+      <div className="mt-3 flex flex-col gap-1">
         {section.fields.map((f, fi) => (
-          <FieldView key={f.id} field={f} onPatch={(p) => onPatch(fi, p)} onRemove={() => onRemove(fi)} onRoll={() => onRoll(f)} />
+          <FieldRow key={f.id} field={f} onPatch={(p) => onPatch(fi, p)} onRemove={() => onRemove(fi)} onRoll={() => onRoll(f)} />
         ))}
       </div>
-      <div className="mt-4 flex gap-2 border-t border-zinc-800/80 pt-3">
-        <input className="input text-xs" placeholder="Novo campo ou habilidade..." value={label} onChange={(e) => setLabel(e.target.value)} />
-        <select className="input text-xs w-44" value={type} onChange={(e) => setType(e.target.value as SheetFieldType)}>
-          {FIELD_TYPES.map((t) => (
-            <option key={t.v} value={t.v}>
-              {t.label}
-            </option>
-          ))}
-        </select>
-        <button
-          className="btn btn-gold text-xs shrink-0 px-3"
-          onClick={() => {
-            onAddField(label, type);
-            setLabel('');
-          }}
-          disabled={!label.trim()}
-        >
-          + Adicionar
-        </button>
-      </div>
-    </div>
+      <form
+        className="mt-4 flex flex-wrap gap-2 border-t border-border/60 pt-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onAddField(label, type);
+          setLabel('');
+        }}
+      >
+        <Input aria-label="Nome do novo campo" className="min-w-40 flex-1" placeholder="Novo campo" value={label} onChange={(e) => setLabel(e.target.value)} />
+        <Select value={type} onValueChange={(v) => setType(v as SheetFieldType)}>
+          <SelectTrigger className="w-44" aria-label="Tipo do campo">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {FIELD_TYPES.map((t) => (
+              <SelectItem key={t.v} value={t.v}>
+                {t.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button type="submit" variant="outline" disabled={!label.trim()}>
+          <Plus size={16} />
+          Adicionar campo
+        </Button>
+      </form>
+    </section>
   );
 }
 
-function FieldView({
-  field,
-  onPatch,
-  onRemove,
-  onRoll,
-}: {
-  field: SheetField;
-  onPatch: (patch: Partial<SheetField>) => void;
-  onRemove: () => void;
-  onRoll: () => void;
-}) {
+function FieldRow({ field, onPatch, onRemove, onRoll }: { field: SheetField; onPatch: (patch: Partial<SheetField>) => void; onRemove: () => void; onRoll: () => void }) {
   const rollable = field.type === 'attribute' || field.type === 'skill';
+  const id = `field-${field.id}`;
+
   return (
-    <div className="flex items-center gap-2.5 rounded-lg border border-zinc-800/60 bg-zinc-900/40 p-2 hover:border-amber-500/20 transition-all">
-      <span className="w-40 shrink-0 text-xs font-medium text-zinc-300 truncate">{field.label}</span>
+    <div className="flex flex-wrap items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-foreground/[0.03]">
+      <label htmlFor={id} className="w-40 shrink-0 truncate text-[13px] font-medium">
+        {field.label}
+      </label>
+
       {field.type === 'longtext' ? (
-        <textarea
-          className="input min-h-[2.4rem] flex-1 text-xs"
-          rows={2}
-          value={String(field.value ?? '')}
-          onChange={(e) => onPatch({ value: e.target.value })}
-        />
+        <Textarea id={id} rows={2} className="min-h-[2.5rem] flex-1" value={String(field.value ?? '')} onChange={(e) => onPatch({ value: e.target.value })} />
       ) : field.type === 'checkbox' ? (
-        <input type="checkbox" className="accent-amber-500 h-4 w-4" checked={Boolean(field.value)} onChange={(e) => onPatch({ value: e.target.checked })} />
+        <Switch id={id} checked={Boolean(field.value)} onCheckedChange={(v) => onPatch({ value: v })} />
       ) : field.type === 'attribute' ? (
         <>
-          <span className="text-[10px] text-zinc-500">Val:</span>
-          <input
-            type="number"
-            className="input w-16 text-xs text-center"
-            title="valor base"
-            value={Number(field.value ?? 0)}
-            onChange={(e) => onPatch({ value: Number(e.target.value) })}
-          />
-          <span className="text-[10px] text-zinc-500">Mod:</span>
-          <input
-            type="number"
-            className="input w-16 text-xs font-bold text-amber-300 text-center"
-            title="modificador"
-            value={field.modifier ?? 0}
-            onChange={(e) => onPatch({ modifier: Number(e.target.value) })}
-          />
+          <Input id={id} type="number" aria-label={`${field.label}: valor`} className="font-num w-20 text-center" value={Number(field.value ?? 0)} onChange={(e) => onPatch({ value: Number(e.target.value) })} />
+          <span className="text-xs text-muted-foreground">Mod.</span>
+          <Input type="number" aria-label={`${field.label}: modificador`} className="font-num w-20 text-center" value={field.modifier ?? 0} onChange={(e) => onPatch({ modifier: Number(e.target.value) })} />
         </>
       ) : field.type === 'skill' ? (
         <>
-          <label className="flex items-center gap-1 text-[11px] text-zinc-400 cursor-pointer">
-            <input type="checkbox" className="accent-amber-500" checked={Boolean(field.proficient)} onChange={(e) => onPatch({ proficient: e.target.checked })} />
-            Proficiente
-          </label>
-          <span className="text-[10px] text-zinc-500">Bônus:</span>
-          <input
-            type="number"
-            className="input w-16 text-xs font-bold text-amber-300 text-center"
-            title="modificador de perícia"
-            value={field.modifier ?? 0}
-            onChange={(e) => onPatch({ modifier: Number(e.target.value) })}
-          />
+          <Switch id={id} aria-label={`${field.label}: proficiente`} checked={Boolean(field.proficient)} onCheckedChange={(v) => onPatch({ proficient: v })} />
+          <span className="text-xs text-muted-foreground">Proficiente · bônus</span>
+          <Input type="number" aria-label={`${field.label}: bônus`} className="font-num w-20 text-center" value={field.modifier ?? 0} onChange={(e) => onPatch({ modifier: Number(e.target.value) })} />
         </>
       ) : (
-        <input
-          type={field.type === 'number' ? 'number' : 'text'}
-          className="input flex-1 text-xs"
+        <Input
+          id={id}
+          type={isNumeric(field.type) ? 'number' : 'text'}
+          className={cn('flex-1', isNumeric(field.type) && 'font-num')}
           value={String(field.value ?? '')}
-          onChange={(e) => onPatch({ value: field.type === 'number' ? Number(e.target.value) : e.target.value })}
+          onChange={(e) => onPatch({ value: isNumeric(field.type) ? Number(e.target.value) : e.target.value })}
         />
       )}
 
-      {rollable && (
-        <button className="btn btn-gold shrink-0 px-2 py-1 text-xs" title="Rolar 1d20 no chat" onClick={onRoll}>
-          🎲
-        </button>
-      )}
-      <button className="shrink-0 px-1.5 text-zinc-500 hover:text-red-400 transition-colors text-xs" title="Remover campo" onClick={onRemove}>
-        ✕
-      </button>
+      <div className="ml-auto flex items-center gap-1">
+        {rollable && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button type="button" size="icon" variant="ghost" className="h-8 w-8" aria-label={`Rolar ${field.label}`} onClick={onRoll}>
+                <DiceFive size={18} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Rolar 1d20</TooltipContent>
+          </Tooltip>
+        )}
+        <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive" aria-label={`Remover ${field.label}`} onClick={onRemove}>
+          <X size={16} />
+        </Button>
+      </div>
     </div>
   );
 }
@@ -403,19 +367,19 @@ function FieldView({
 function AddSection({ onAdd }: { onAdd: (title: string) => void }) {
   const [title, setTitle] = useState('');
   return (
-    <div className="flex gap-2 rounded-xl border border-dashed border-zinc-800 p-3">
-      <input className="input text-xs" placeholder="Nova seção do grimório (ex: Habilidades Especiais)..." value={title} onChange={(e) => setTitle(e.target.value)} />
-      <button
-        className="btn btn-ghost shrink-0 text-xs"
-        onClick={() => {
-          onAdd(title);
-          setTitle('');
-        }}
-        disabled={!title.trim()}
-      >
-        + Nova Seção
-      </button>
-    </div>
+    <form
+      className="flex flex-wrap gap-2 rounded-2xl border border-dashed border-border p-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onAdd(title);
+        setTitle('');
+      }}
+    >
+      <Input aria-label="Nome da nova seção" className="min-w-48 flex-1" placeholder="Nova seção, por exemplo Habilidades de classe" value={title} onChange={(e) => setTitle(e.target.value)} />
+      <Button type="submit" variant="outline" disabled={!title.trim()}>
+        <Plus size={16} />
+        Adicionar seção
+      </Button>
+    </form>
   );
 }
-
