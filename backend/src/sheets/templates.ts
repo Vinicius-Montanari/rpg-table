@@ -9,8 +9,11 @@ export type FieldType =
   | 'number'
   | 'text'
   | 'longtext'
-  | 'resource' // ex.: PV atuais/máx
-  | 'checkbox';
+  | 'resource' // valor atual/máximo (ex.: espaços de magia)
+  | 'checkbox'
+  | 'attack' // bônus de acerto + dano
+  | 'spell' // nível, acerto ou salvaguarda, dano ou cura
+  | 'item'; // quantidade, cura ou dano
 
 export interface SheetField {
   id: string;
@@ -20,6 +23,19 @@ export interface SheetField {
   modifier?: number;
   ability?: string; // para 'skill': atributo base
   proficient?: boolean;
+  attackBonus?: number;
+  damage?: string;
+  damageType?: string;
+  /** 0 = truque */
+  spellLevel?: number;
+  saveAbility?: string;
+  saveDc?: number;
+  heal?: string;
+  quantity?: number;
+  /** Máximo de um 'resource'. */
+  max?: number;
+  /** Marca o 'resource' como espaços de magia desse nível. */
+  spellSlotLevel?: number;
 }
 
 export interface SheetSection {
@@ -58,6 +74,14 @@ const skill = (label: string, ability: string): SheetField => ({
 const num = (label: string, value = 0): SheetField => ({ id: slug(label), label, type: 'number', value });
 const text = (label: string, value = ''): SheetField => ({ id: slug(label), label, type: 'text', value });
 const long = (label: string): SheetField => ({ id: slug(label), label, type: 'longtext', value: '' });
+const spellSlots = (level: number): SheetField => ({
+  id: `espacos_nivel_${level}`,
+  label: `${level}º nível`,
+  type: 'resource',
+  value: 0,
+  max: 0,
+  spellSlotLevel: level,
+});
 
 /** Template completo de D&D 5e (PT-BR). */
 export function dnd5eTemplate(): SheetSection[] {
@@ -134,11 +158,7 @@ export function dnd5eTemplate(): SheetSection[] {
         text('Testes contra a Morte'),
       ],
     },
-    {
-      id: 'ataques',
-      title: 'Ataques',
-      fields: [long('Ataques e Conjurações')],
-    },
+    { id: 'ataques', title: 'Ataques', fields: [] },
     {
       id: 'conjuracao',
       title: 'Conjuração',
@@ -149,22 +169,13 @@ export function dnd5eTemplate(): SheetSection[] {
         num('Bônus de Ataque de Magia'),
       ],
     },
+    { id: 'magias', title: 'Magias', fields: [] },
     {
-      id: 'magias',
-      title: 'Magias',
-      fields: [
-        long('Truques'),
-        long('Nível 1'),
-        long('Nível 2'),
-        long('Nível 3'),
-        long('Nível 4'),
-        long('Nível 5'),
-        long('Nível 6'),
-        long('Nível 7'),
-        long('Nível 8'),
-        long('Nível 9'),
-      ],
+      id: 'espacos_de_magia',
+      title: 'Espaços de magia',
+      fields: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(spellSlots),
     },
+    { id: 'itens', title: 'Itens', fields: [] },
     {
       id: 'caracteristicas',
       title: 'Características e Traços',

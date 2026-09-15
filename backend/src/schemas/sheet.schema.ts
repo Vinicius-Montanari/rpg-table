@@ -16,6 +16,16 @@ const fieldSchema = z.object({
   modifier: z.number().optional(),
   ability: z.string().optional(),
   proficient: z.boolean().optional(),
+  attackBonus: z.number().optional(),
+  damage: z.string().max(40).optional(),
+  damageType: z.string().max(40).optional(),
+  spellLevel: z.number().int().min(0).max(9).optional(),
+  saveAbility: z.string().max(12).optional(),
+  saveDc: z.number().int().optional(),
+  heal: z.string().max(40).optional(),
+  quantity: z.number().int().min(0).optional(),
+  max: z.number().optional(),
+  spellSlotLevel: z.number().int().min(1).max(9).optional(),
 });
 const sectionSchema = z.object({
   id: z.string(),
