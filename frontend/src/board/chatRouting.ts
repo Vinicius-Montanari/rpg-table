@@ -1,6 +1,6 @@
 import type { ChatKind } from '../store/useChatStore';
 
-export type DrawerKey = 'sheet' | 'chat' | 'sheets' | 'bestiary';
+export type DrawerKey = 'sheet' | 'chat' | 'sheets' | 'bestiary' | 'notes';
 
 export interface ChatRoute {
   openChat: boolean;

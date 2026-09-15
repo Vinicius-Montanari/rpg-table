@@ -36,7 +36,7 @@ export function PartyPanel({ party, isGm, userId }: { party: PartyMember[]; isGm
         {ordered.length === 0 && <p className="px-2 py-3 text-xs text-muted-foreground">Nenhum personagem nesta mesa ainda.</p>}
         {ordered.map((m) => {
           const mine = m.ownerId === userId;
-          const showNumber = (isGm || mine) && m.hp;
+          const showNumber = m.hp != null; // o servidor já aplicou a visibilidade de PV
           return (
             <button
               key={m.sheetId}

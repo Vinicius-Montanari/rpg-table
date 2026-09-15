@@ -14,6 +14,7 @@ export interface Token {
   size?: number; // em células (1 = 1x1)
   characterSheetId?: string; // vínculo com a ficha (Fase 4)
   monsterId?: string; // criatura do bestiário
+  hidden?: boolean; // oculto dos jogadores
 }
 
 export interface Attribute {
@@ -129,6 +130,7 @@ export interface BoardState {
   grid: GridConfig;
   fogOfWarRevealed: FogReveal[];
   tokens: Token[];
+  combat?: CombatView;
 }
 
 export interface AuthUser {
@@ -150,6 +152,7 @@ export interface Campaign {
   system: CampaignSystem;
   created_at: string;
   role: CampaignRole;
+  settings?: CampaignSettings;
 }
 
 /** Resumo de um personagem para o painel do grupo (GET /api/campaigns/:id/party). */
@@ -159,6 +162,33 @@ export interface PartyMember {
   name: string;
   summary: string | null;
   ac: number | null;
+  hp: HpStat | null;
+  hpPercent: number | null;
+}
+
+export type HpVisibility = 'numbers' | 'bar' | 'hidden';
+
+export interface CampaignSettings {
+  hpVisibility?: HpVisibility;
+}
+
+export interface CombatEntry {
+  tokenId: string;
+  score: number;
+}
+
+/** Combate como o servidor manda para quem está vendo (jogador não recebe oculto). */
+export interface CombatView {
+  active: boolean;
+  round: number;
+  /** Índice da vez em `order`; -1 quando a vez é de um token que este membro não vê. */
+  turn: number;
+  order: CombatEntry[];
+  activeTokenId: string | null;
+}
+
+/** PV ao vivo de uma ficha, já com a visibilidade da campanha aplicada. */
+export interface LiveHp {
   hp: HpStat | null;
   hpPercent: number | null;
 }

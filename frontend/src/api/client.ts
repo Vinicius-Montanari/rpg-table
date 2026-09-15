@@ -2,7 +2,9 @@ import { API_BASE } from '../config';
 import type {
   AuthUser,
   Campaign,
+  CampaignSettings,
   CharacterSheet,
+  HpVisibility,
   Monster,
   PartyMember,
   SheetSection,
@@ -40,7 +42,7 @@ export function listCampaigns(token: string) {
 
 export function createCampaign(
   token: string,
-  input: { name: string; description?: string; system?: 'dnd5e' | 'custom' },
+  input: { name: string; description?: string; system?: 'dnd5e' | 'custom'; settings?: CampaignSettings },
 ) {
   return request<{ campaign: Campaign }>(
     '/api/campaigns',
@@ -158,4 +160,21 @@ export function updateMonster(token: string, campaignId: string, mid: string, pa
 }
 export function deleteMonster(token: string, campaignId: string, mid: string) {
   return request<{ ok: boolean }>(`/api/campaigns/${campaignId}/monsters/${mid}`, { method: 'DELETE' }, token);
+}
+
+// --- Configurações da mesa e dados do mestre ---
+export function updateCampaignSettings(token: string, campaignId: string, settings: { hpVisibility: HpVisibility }) {
+  return request<{ campaign: Campaign }>(`/api/campaigns/${campaignId}/settings`, { method: 'PATCH', body: JSON.stringify(settings) }, token);
+}
+export function getGmNotes(token: string, campaignId: string) {
+  return request<{ text: string }>(`/api/campaigns/${campaignId}/notes`, {}, token);
+}
+export function saveGmNotes(token: string, campaignId: string, text: string) {
+  return request<{ ok: boolean }>(`/api/campaigns/${campaignId}/notes`, { method: 'PUT', body: JSON.stringify({ text }) }, token);
+}
+export function getGmHotbar(token: string, campaignId: string) {
+  return request<{ hotbar: Record<string, unknown> | null }>(`/api/campaigns/${campaignId}/gm-hotbar`, {}, token);
+}
+export function saveGmHotbar(token: string, campaignId: string, hotbar: object) {
+  return request<{ ok: boolean }>(`/api/campaigns/${campaignId}/gm-hotbar`, { method: 'PUT', body: JSON.stringify({ hotbar }) }, token);
 }

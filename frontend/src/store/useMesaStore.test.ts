@@ -57,4 +57,11 @@ describe('useMesaStore', () => {
     s().setViewCenter(12, 9);
     expect(s().viewCenter).toEqual({ x: 12, y: 9 });
   });
+
+  it('selectToken guarda e limpa a seleção', () => {
+    s().selectToken('orc');
+    expect(s().selectedTokenId).toBe('orc');
+    s().reset();
+    expect(s().selectedTokenId).toBeNull();
+  });
 });

@@ -7,7 +7,7 @@ import { useAuthStore } from '../store/useAuthStore';
 import { useMesaStore } from '../store/useMesaStore';
 import { useHotbarStore } from '../hotbar/useHotbarStore';
 import { useSheetCache } from '../store/useSheetCache';
-import type { BoardState, FogReveal, GridConfig, Token } from '../types';
+import type { BoardState, CombatView, FogReveal, GridConfig, Token } from '../types';
 
 let socket: Socket | null = null;
 let currentCampaignId: string | null = null;
@@ -49,9 +49,14 @@ export function connectToCampaign(token: string, campaignId: string): Socket {
     if (p.grid) useBoardStore.getState().setGrid(p.grid);
   });
 
-  socket.on('sheet_stat_updated', (p: { sheetId: string; hp: { current: number; max: number } }) => {
-    useBoardStore.getState().setHp(p.sheetId, p.hp);
+  socket.on('sheet_stat_updated', (p: { sheetId: string; hp: { current: number; max: number } | null; hpPercent: number | null }) => {
+    useBoardStore.getState().setHp(p.sheetId, { hp: p.hp, hpPercent: p.hpPercent });
   });
+
+  // --- Combate, ocultação e configurações da mesa ---
+  socket.on('combat_updated', (p: { combat: CombatView }) => useBoardStore.getState().setCombat(p.combat));
+  socket.on('token_updated', (p: { token: Token }) => useBoardStore.getState().updateToken(p.token));
+  socket.on('campaign_settings_updated', () => useBoardStore.getState().bumpParty());
 
   // --- Presença ---
   socket.on('presence', (p: { online: OnlineUser[] }) => {
@@ -147,6 +152,19 @@ export function emitUpdateSheetStat(campaignId: string, sheetId: string, current
 export function emitMapPing(campaignId: string, x: number, y: number) {
   socket?.emit('map_ping', { campaignId, x, y });
 }
+
+export type Ack = { ok: boolean; error?: string };
+
+function emitAck(event: string, payload: object): Promise<Ack> {
+  if (!socket) return Promise.resolve({ ok: false, error: 'Sem conexão com a mesa.' });
+  return (socket.timeout(5000).emitWithAck(event, payload) as Promise<Ack>).catch(() => ({ ok: false, error: 'A mesa não respondeu. Tente de novo.' }));
+}
+
+export const emitSetTokenHidden = (campaignId: string, tokenId: string, hidden: boolean) => emitAck('set_token_hidden', { campaignId, tokenId, hidden });
+export const emitCombatStart = (campaignId: string, tokenIds: string[]) => emitAck('combat_start', { campaignId, tokenIds });
+export const emitCombatNext = (campaignId: string) => emitAck('combat_next', { campaignId });
+export const emitCombatEnd = (campaignId: string) => emitAck('combat_end', { campaignId });
+export const emitCombatSetScore = (campaignId: string, tokenId: string, score: number) => emitAck('combat_set_score', { campaignId, tokenId, score });
 
 // Auxílio de desenvolvimento/validação: expõe ações e estado no window (somente DEV).
 if (import.meta.env.DEV) {

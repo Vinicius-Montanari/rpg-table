@@ -38,6 +38,8 @@ interface MesaState {
   prunePings: (now: number) => void;
   requestFocus: (x: number, y: number) => void;
   setViewCenter: (x: number, y: number) => void;
+  selectedTokenId: string | null;
+  selectToken: (id: string | null) => void;
   reset: () => void;
 }
 
@@ -49,6 +51,7 @@ const initial = {
   pings: [] as MapPing[],
   focus: null,
   viewCenter: { x: 0, y: 0 },
+  selectedTokenId: null,
 };
 
 let seq = 0;
@@ -78,5 +81,6 @@ export const useMesaStore = create<MesaState>((set, get) => ({
   prunePings: (now) => set((s) => ({ pings: s.pings.filter((p) => now - p.at < PING_MS) })),
   requestFocus: (x, y) => set({ focus: { x, y, at: Date.now() } }),
   setViewCenter: (x, y) => set({ viewCenter: { x, y } }),
+  selectToken: (id) => set({ selectedTokenId: id }),
   reset: () => set({ ...initial, toasts: [], pings: [] }),
 }));

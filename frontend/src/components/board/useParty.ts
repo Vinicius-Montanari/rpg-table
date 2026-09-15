@@ -10,6 +10,7 @@ export function useParty(campaignId: string) {
   const token = useAuthStore((s) => s.token)!;
   const tokenCount = useBoardStore((s) => s.tokens.length);
   const hpBars = useBoardStore((s) => s.hpBars);
+  const partyVersion = useBoardStore((s) => s.partyVersion);
   const [party, setParty] = useState<PartyMember[]>([]);
 
   const reload = useCallback(async () => {
@@ -22,7 +23,7 @@ export function useParty(campaignId: string) {
 
   useEffect(() => {
     void reload();
-  }, [reload, tokenCount]);
+  }, [reload, tokenCount, partyVersion]);
 
   const live = useMemo(() => withLiveHp(party, hpBars), [party, hpBars]);
   return { party: live, reload };

@@ -201,9 +201,9 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
         ctx.textBaseline = 'middle';
         ctx.fillText(t.name.slice(0, 10), cx, cy);
 
-        const hp = t.characterSheetId ? hpBars[t.characterSheetId] : undefined;
-        if (hp && hp.max > 0) {
-          const ratio = Math.max(0, Math.min(1, hp.current / hp.max));
+        const live = t.characterSheetId ? hpBars[t.characterSheetId] : undefined;
+        if (live?.hpPercent != null) {
+          const ratio = Math.max(0, Math.min(1, live.hpPercent / 100));
           const barW = size * 0.84;
           const barH = Math.max(4, size * 0.1);
           const barX = cx - barW / 2;
