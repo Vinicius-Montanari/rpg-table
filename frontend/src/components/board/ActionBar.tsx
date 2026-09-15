@@ -71,7 +71,7 @@ function SlotPips({ field }: { field: SheetField }) {
   );
 }
 
-function PageTabs({ hotbar, editing, canEdit }: { hotbar: Hotbar; editing: boolean; canEdit: boolean }) {
+export function PageTabs({ hotbar, editing, canEdit, selected = true, onPick }: { hotbar: Hotbar; editing: boolean; canEdit: boolean; selected?: boolean; onPick?: () => void }) {
   async function rename(index: number) {
     const name = await askText({ title: 'Renomear página', label: 'Nome', initialValue: hotbar.pages[index].name, confirmLabel: 'Renomear' });
     if (name) update((hb) => renamePage(hb, index, name));
@@ -90,13 +90,16 @@ function PageTabs({ hotbar, editing, canEdit }: { hotbar: Hotbar; editing: boole
   return (
     <div className="flex items-center gap-0.5" role="tablist" aria-label="Páginas da barra">
       {hotbar.pages.map((page, i) => {
-        const active = i === hotbar.activePage;
+        const active = selected && i === hotbar.activePage;
         const tab = (
           <button
             type="button"
             role="tab"
             aria-selected={active}
-            onClick={() => update((hb) => setActivePage(hb, i))}
+            onClick={() => {
+              onPick?.();
+              update((hb) => setActivePage(hb, i));
+            }}
             className={cn('font-num flex h-5 min-w-5 items-center justify-center rounded-md px-1 text-[11px]', active ? 'bg-primary/15 text-foreground' : 'text-muted-foreground hover:text-foreground')}
           >
             {i + 1}

@@ -9,6 +9,16 @@ import { useSheetCache } from '../../store/useSheetCache';
 import { toast } from '@/components/ui/sonner';
 import { errorMessage } from '@/lib/errors';
 
+/** Manda os comandos de um plano ao chat; avisa e devolve false quando o plano não pode rodar. */
+export function sendPlan(campaignId: string, plan: ActionPlan): boolean {
+  if (!plan.ok) {
+    toast.error(plan.reason);
+    return false;
+  }
+  for (const command of plan.commands) emitSendMessage(campaignId, command.content, command.label);
+  return true;
+}
+
 /** Executa uma ação da barra: manda os comandos ao chat e grava o que foi gasto na ficha. */
 export function useActionRunner(campaignId: string) {
   const token = useAuthStore((s) => s.token)!;
@@ -16,26 +26,20 @@ export function useActionRunner(campaignId: string) {
   return useCallback(
     async (slot: HotbarSlot) => {
       const { sheetId, mode, secret } = useHotbarStore.getState();
+      if (slot.type === 'macro') {
+        sendPlan(campaignId, planMacro(slot, { secret }));
+        return;
+      }
       const sheet = sheetId ? useSheetCache.getState().sheets[sheetId] : undefined;
       if (!sheetId || !sheet) return;
 
-      let plan: ActionPlan;
-      if (slot.type === 'macro') {
-        plan = planMacro(slot, { secret });
-      } else {
-        const field = findFieldById(sheet.sections, slot.fieldId);
-        if (!field) {
-          toast.error('Esta ação não existe mais na ficha.');
-          return;
-        }
-        plan = planFieldAction(field, { sections: sheet.sections, mode, secret });
-      }
-      if (!plan.ok) {
-        toast.error(plan.reason);
+      const field = findFieldById(sheet.sections, slot.fieldId);
+      if (!field) {
+        toast.error('Esta ação não existe mais na ficha.');
         return;
       }
-
-      for (const command of plan.commands) emitSendMessage(campaignId, command.content, command.label);
+      const plan = planFieldAction(field, { sections: sheet.sections, mode, secret });
+      if (!sendPlan(campaignId, plan) || !plan.ok) return;
       if (!plan.spend) return;
 
       const target = findFieldById(sheet.sections, plan.spend.fieldId);

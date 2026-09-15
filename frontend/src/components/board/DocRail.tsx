@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ChatCircleDots, Scroll, Skull, Users } from '@phosphor-icons/react';
+import { ChatCircleDots, Notebook, Scroll, Skull, Users } from '@phosphor-icons/react';
 import { useMesaStore } from '../../store/useMesaStore';
 import type { Campaign, PartyMember } from '../../types';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -59,6 +59,9 @@ export function DocRail({ campaign, ownSheet }: { campaign: Campaign; ownSheet: 
           </RailButton>
           <RailButton label="Bestiário" active={drawer === 'bestiary'} onClick={() => toggleDrawer('bestiary')}>
             <Skull size={22} />
+          </RailButton>
+          <RailButton label="Notas" active={drawer === 'notes'} onClick={() => toggleDrawer('notes')}>
+            <Notebook size={22} />
           </RailButton>
         </>
       ) : (

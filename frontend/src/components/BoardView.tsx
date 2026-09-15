@@ -10,7 +10,9 @@ import { BestiaryDrawer } from './board/BestiaryDrawer';
 import { CampaignSettingsDialog } from './board/CampaignSettingsDialog';
 import { ChatDrawer } from './board/ChatDrawer';
 import { DocRail } from './board/DocRail';
+import { GmActionBar } from './board/GmActionBar';
 import { InitiativeTracker } from './board/InitiativeTracker';
+import { NotesDrawer } from './board/NotesDrawer';
 import { PartyPanel } from './board/PartyPanel';
 import { PresencePill } from './board/PresencePill';
 import { RollToasts } from './board/RollToasts';
@@ -20,6 +22,7 @@ import { SheetsDrawer } from './board/SheetsDrawer';
 import { ToolRail } from './board/ToolRail';
 import { useParty } from './board/useParty';
 import { useOwnHotbar } from './board/useOwnHotbar';
+import { useGmHotbar } from './board/useGmHotbar';
 import { toast } from '@/components/ui/sonner';
 import type { Campaign, Token } from '../types';
 
@@ -40,7 +43,8 @@ export function BoardView({ campaign, onLeave }: { campaign: Campaign; onLeave: 
   const { party, reload } = useParty(campaign.id);
   const isGm = campaign.role === 'GM';
   const ownSheet = party.find((p) => p.ownerId === user.id);
-  useOwnHotbar(isGm ? undefined : ownSheet?.sheetId);
+  useOwnHotbar(isGm ? null : ownSheet?.sheetId);
+  useGmHotbar(campaign.id, isGm);
 
   useEffect(() => {
     connectToCampaign(token, campaign.id);
@@ -99,7 +103,9 @@ export function BoardView({ campaign, onLeave }: { campaign: Campaign; onLeave: 
         {drawer === 'chat' && <ChatDrawer campaign={campaign} />}
         {isGm && drawer === 'sheets' && <SheetsDrawer campaign={campaign} />}
         {isGm && drawer === 'bestiary' && <BestiaryDrawer campaign={campaign} userId={user.id} />}
+        {isGm && drawer === 'notes' && <NotesDrawer campaign={campaign} />}
         {!isGm && ownSheet && <ActionBar campaign={campaign} member={ownSheet} />}
+        {isGm && <GmActionBar campaign={campaign} />}
         <RollToasts />
 
         {isGm && <CampaignSettingsDialog campaign={campaign} settings={settings} open={settingsOpen} onOpenChange={setSettingsOpen} onSaved={setSettings} />}

@@ -8,10 +8,11 @@ import { toast } from '@/components/ui/sonner';
 import { errorMessage } from '@/lib/errors';
 
 /** Liga a barra de ações à ficha do jogador nesta mesa (customData.hotbar). */
-export function useOwnHotbar(sheetId: string | undefined) {
+export function useOwnHotbar(sheetId: string | null | undefined) {
   const token = useAuthStore((s) => s.token)!;
 
   useEffect(() => {
+    if (sheetId === null) return; // mestre: a barra é ligada por useGmHotbar
     if (!sheetId) {
       useHotbarStore.getState().bind(null, emptyHotbar(), null);
       return;
