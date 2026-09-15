@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ChatCircleDots, DiceFive, LockSimple } from '@phosphor-icons/react';
 import { useChatStore, type ChatEntry } from '../store/useChatStore';
 import { emitSendMessage } from '../realtime/socket';
 
@@ -7,13 +8,13 @@ function Entry({ m }: { m: ChatEntry }) {
     return (
       <div className="my-1.5 rounded-xl border border-white/[0.07] bg-white/[0.028] p-3 shadow-md glow-purple">
         <div className="flex items-center justify-between text-xs border-b border-white/[0.05] pb-1 mb-1.5">
-          <span className="font-semibold text-[#E8EDF6]">🎲 {m.username}</span>
-          <span className="font-mono text-[10px] text-[#7C8899]">Rolagem</span>
+          <span className="inline-flex items-center gap-1.5 font-semibold text-[#E8EDF6]"><DiceFive size={14} /> {m.username}</span>
+          <span className="font-num text-[10px] text-[#7C8899]">Rolagem</span>
         </div>
         <div className="flex items-center justify-between">
           <div>
-            <div className="text-xs text-[#B4BECC] font-mono">Fórmula: <strong className="text-[#E8EDF6]">{m.formula}</strong></div>
-            <div className="text-[11px] text-[#7C8899] font-mono">Dados: [{m.rolls?.join(', ')}]</div>
+            <div className="text-xs text-[#B4BECC] font-num">Fórmula: <strong className="text-[#E8EDF6]">{m.formula}</strong></div>
+            <div className="text-[11px] text-[#7C8899] font-num">Dados: [{m.rolls?.join(', ')}]</div>
           </div>
           <div className="flex flex-col items-end">
             <span className="text-[10px] text-[#7C8899]">Total</span>
@@ -26,8 +27,8 @@ function Entry({ m }: { m: ChatEntry }) {
   if (m.kind === 'whisper') {
     return (
       <div className="my-1 rounded-lg border border-[#A98BFF]/30 bg-[#A98BFF]/10 px-3 py-2 text-xs italic shadow-sm">
-        <span className="font-semibold text-[#A98BFF]">📜 {m.username}</span>
-        <span className="text-[#B4BECC] font-mono text-[10px]"> (sussurro privado)</span>:
+        <span className="font-semibold text-[#A98BFF]"><LockSimple size={12} className="inline" /> {m.username}</span>
+        <span className="text-[#B4BECC] font-num text-[10px]"> sussurrou</span>:
         <p className="mt-0.5 text-[#E8EDF6] not-italic">{m.content}</p>
       </div>
     );
@@ -62,9 +63,9 @@ export function ChatPanel({ campaignId }: { campaignId: string }) {
       <div className="flex-1 overflow-y-auto px-2 py-3 text-sm">
         {messages.length === 0 && (
           <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-4 text-center text-xs text-[#7C8899]">
-            <span className="block text-xl mb-1">📜</span>
+            <ChatCircleDots size={22} className="mx-auto mb-1" />
             Nenhuma mensagem ainda.
-            <div className="mt-2 text-[11px] text-[#B4BECC] font-mono space-y-1">
+            <div className="mt-2 text-[11px] text-[#B4BECC] font-num space-y-1">
               <div>Dica: digite <code className="bg-white/[0.04] px-1 py-0.5 rounded border border-white/[0.07] text-[#A98BFF]">/r 1d20+5</code> para rolar dados</div>
               <div>Ou <code className="bg-white/[0.04] px-1 py-0.5 rounded border border-white/[0.07] text-[#A98BFF]">/w usuario mensagem</code> para sussurrar</div>
             </div>

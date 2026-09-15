@@ -140,107 +140,34 @@
 }
 
 /* ───── Legado da mesa: classes usadas por TopBar, LeftPanel, RightPanel e ChatPanel. Sai na etapa 2. ───── */
-
-/* Utilitários e Componentes do design system */
 @layer components {
-  /* Fonte de Exibição (Unbounded) - Apenas para títulos de página, logo e modais */
-  .font-display {
-    font-family: 'Unbounded', system-ui, sans-serif;
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-violet-400/20 bg-[#A98BFF] px-4 py-2 text-sm font-semibold text-[#100821] shadow-md shadow-violet-950/30 transition-all duration-200 hover:border-violet-400/40 hover:bg-[#8B6BF5] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50;
   }
-  .font-fantasy {
-    font-family: 'Unbounded', system-ui, sans-serif;
+  .btn-accent {
+    @apply bg-[#A98BFF] font-semibold text-[#100821] shadow-violet-500/20 hover:bg-[#8B6BF5];
   }
-
-  /* Alinhamento Tabular de Números */
-  .font-num {
-    font-family: 'Poppins', system-ui, sans-serif;
-    font-variant-numeric: tabular-nums;
+  .btn-ghost {
+    @apply border border-white/[0.07] bg-white/[0.03] text-[#E8EDF6] hover:border-violet-400/30 hover:bg-white/[0.06] hover:text-white;
   }
-
-  /* Gradientes de Destaque */
-  .text-gold-gradient {
-    background: linear-gradient(135deg, #e8edf6 0%, #a98bff 60%, #8b6bf5 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+  .input {
+    @apply w-full rounded-lg border border-white/[0.07] bg-white/[0.02] px-3.5 py-2 text-sm text-[#E8EDF6] outline-none transition-all duration-200 placeholder:text-[#7C8899] focus:border-[#A98BFF] focus:ring-1 focus:ring-[#A98BFF]/30;
   }
-
-  /* Efeitos de Glow Suaves */
-  .glow-gold,
+  .panel {
+    @apply flex flex-col border-white/[0.07] bg-[#060C14]/90 backdrop-blur-lg;
+  }
+  .tag {
+    @apply rounded-full border border-white/[0.07] bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-[#B4BECC];
+  }
+  .tag-gm {
+    @apply border-[#A98BFF]/30 bg-[#A98BFF]/15 font-semibold text-[#A98BFF];
+  }
   .glow-purple {
     box-shadow: 0 0 20px rgba(169, 139, 255, 0.15);
   }
-  .glow-gold-lg {
-    box-shadow: 0 0 30px rgba(169, 139, 255, 0.25);
-  }
-
-  /* Botões */
-  .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold
-      bg-[#A98BFF] text-[#100821] shadow-md shadow-violet-950/30
-      border border-violet-400/20 transition-all duration-200 hover:bg-[#8B6BF5] hover:border-violet-400/40
-      active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed;
-  }
-  .btn-gold,
-  .btn-accent {
-    @apply bg-[#A98BFF] text-[#100821] font-semibold hover:bg-[#8B6BF5] shadow-violet-500/20;
-  }
-  .btn-ghost {
-    @apply bg-white/[0.03] text-[#E8EDF6] border border-white/[0.07] hover:bg-white/[0.06] hover:text-white hover:border-violet-400/30;
-  }
-  .btn-danger {
-    @apply bg-gradient-to-r from-red-600 to-red-700 text-white border-red-500/30 hover:brightness-110 shadow-red-950/40;
-  }
-  .btn-purple {
-    @apply bg-[#8B6BF5] text-white border-violet-400/30 hover:bg-[#7c56f3];
-  }
-
-  /* Entradas de Texto (Inputs) */
-  .input {
-    @apply w-full rounded-lg border border-white/[0.07] bg-white/[0.02] px-3.5 py-2 text-sm text-[#E8EDF6]
-      outline-none transition-all duration-200 focus:border-[#A98BFF] focus:ring-1 focus:ring-[#A98BFF]/30 placeholder:text-[#7C8899];
-  }
-
-  /* Cards e Painéis em Transparência Alpha */
-  .card {
-    @apply rounded-xl border border-white/[0.07] bg-white/[0.028] p-6 shadow-xl backdrop-blur-md transition-all duration-200 hover:bg-white/[0.05] hover:border-white/[0.12];
-  }
-  .card-fantasy {
-    @apply rounded-xl border border-white/[0.07] bg-white/[0.028] p-5 shadow-xl backdrop-blur-md relative overflow-hidden;
-  }
-  .panel {
-    @apply flex flex-col bg-[#060C14]/90 border-white/[0.07] backdrop-blur-lg;
-  }
-  .tag {
-    @apply rounded-full bg-white/[0.04] border border-white/[0.07] px-2.5 py-0.5 text-[11px] font-medium text-[#B4BECC];
-  }
-  .tag-gm {
-    @apply bg-[#A98BFF]/15 border-[#A98BFF]/30 text-[#A98BFF] font-semibold;
-  }
-
-  /* Card de Atributo (Grimório Rúnico) */
-  .rune-card {
-    @apply flex flex-col items-center justify-center p-3 rounded-xl border border-white/[0.07] bg-white/[0.028] shadow-lg relative transition-all duration-200 hover:border-[#A98BFF]/40 hover:bg-white/[0.05];
-  }
 }
 
-/* Scrollbar Elegante em Tom Escuro Violeta */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(169, 139, 255, 0.2) #060C14;
+  scrollbar-color: rgba(169, 139, 255, 0.2) transparent;
 }
-
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: #060C14;
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(169, 139, 255, 0.4);
-}
-

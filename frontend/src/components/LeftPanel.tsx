@@ -1,4 +1,8 @@
 import { useRef, useState } from 'react';
+import { CaretLeft, CaretRight, CloudFog, Hand, MapTrifold, Plus } from '@phosphor-icons/react';
+import { toast } from '@/components/ui/sonner';
+import { askText } from '@/lib/dialogs';
+import { errorMessage } from '@/lib/errors';
 import { useBoardStore } from '../store/useBoardStore';
 import { usePresenceStore } from '../store/usePresenceStore';
 import { useToolStore } from '../store/useToolStore';
@@ -28,7 +32,7 @@ export function LeftPanel({ campaign, userId }: { campaign: Campaign; userId: st
     try {
       await uploadMap(token, campaign.id, file);
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Falha no upload');
+      toast.error(errorMessage(err, 'Falha no envio do mapa. Use PNG, JPG ou WebP.'));
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = '';
@@ -36,7 +40,13 @@ export function LeftPanel({ campaign, userId }: { campaign: Campaign; userId: st
   }
 
   async function addToken() {
-    const name = prompt('Nome do token/personagem:');
+    const name = await askText({
+      title: 'Novo token',
+      label: 'Nome',
+      description: 'Cria o token no mapa e uma ficha vinculada a ele.',
+      placeholder: 'Goblin 1',
+      confirmLabel: 'Criar token',
+    });
     if (!name) return;
     let characterSheetId: string | undefined;
     try {
@@ -56,7 +66,7 @@ export function LeftPanel({ campaign, userId }: { campaign: Campaign; userId: st
           className="btn btn-ghost px-2 py-3 text-[#A98BFF] hover:text-white"
           title="Expandir Painel"
         >
-          ▶
+          <CaretRight size={16} />
         </button>
       </div>
     );
@@ -72,15 +82,13 @@ export function LeftPanel({ campaign, userId }: { campaign: Campaign; userId: st
 
       {/* Cabeçalho do Painel */}
       <div className="mb-4 flex items-center justify-between border-b border-white/[0.07] pb-2.5">
-        <h3 className="font-display text-xs font-semibold text-[#E8EDF6]">
-          ⚔️ Mesa & Ferramentas
-        </h3>
+        <h3 className="text-[13px] font-semibold text-[#E8EDF6]">Mesa e ferramentas</h3>
         <button
           onClick={() => setCollapsed(true)}
           className="text-xs text-[#7C8899] hover:text-[#A98BFF] transition-colors"
           title="Recolher Painel"
         >
-          ◀
+          <CaretLeft size={16} />
         </button>
       </div>
 
@@ -88,12 +96,12 @@ export function LeftPanel({ campaign, userId }: { campaign: Campaign; userId: st
       <div className="mb-5 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3 shadow-inner">
         <div className="mb-2 flex items-center justify-between">
           <span className="text-[11px] font-medium text-[#B4BECC]">
-            Aventureiros ({online.length})
+            Jogadores online (<span className="font-num">{online.length}</span>)
           </span>
           <span className="h-2 w-2 rounded-full bg-[#34D399] animate-pulse" />
         </div>
         <ul className="flex flex-col gap-1.5 max-h-32 overflow-y-auto pr-1">
-          {online.length === 0 && <li className="text-xs italic text-[#7C8899]">Aguardando grupo...</li>}
+          {online.length === 0 && <li className="text-xs italic text-[#7C8899]">Ninguém online ainda.</li>}
           {online.map((u) => (
             <li key={u.userId} className="flex items-center gap-2 rounded-lg bg-white/[0.03] px-2.5 py-1.5 text-xs text-[#E8EDF6] border border-white/[0.05]">
               <span className="h-2 w-2 rounded-full bg-[#34D399] shadow-sm" />
@@ -105,7 +113,7 @@ export function LeftPanel({ campaign, userId }: { campaign: Campaign; userId: st
 
       {/* Seção de Ferramentas */}
       <h3 className="mb-2.5 text-[11px] font-medium text-[#7C8899]">
-        Ferramentas do VTT
+        Ferramentas
       </h3>
       <div className="flex flex-col gap-2.5">
         <div className="flex gap-2">
@@ -118,7 +126,7 @@ export function LeftPanel({ campaign, userId }: { campaign: Campaign; userId: st
             onClick={() => setTool('select')}
             title="Navegar & Mover Tokens"
           >
-            ✋ Mover
+            <Hand size={16} /> Mover
           </button>
           {isGm && (
             <button
@@ -130,7 +138,7 @@ export function LeftPanel({ campaign, userId }: { campaign: Campaign; userId: st
               onClick={() => setTool('fog')}
               title="Pincel de Névoa de Guerra"
             >
-              🌫️ Névoa
+              <CloudFog size={16} /> Névoa
             </button>
           )}
         </div>
@@ -138,7 +146,7 @@ export function LeftPanel({ campaign, userId }: { campaign: Campaign; userId: st
         {isGm && tool === 'fog' && (
           <div className="rounded-lg border border-[#A98BFF]/20 bg-[#A98BFF]/10 p-2.5">
             <div className="flex justify-between text-xs text-[#E8EDF6] mb-1">
-              <span>Tamanho da Névoa:</span>
+              <span>Pincel da névoa</span>
               <strong className="font-num text-[#A98BFF]">{brushRadius}px</strong>
             </div>
             <input
@@ -155,7 +163,7 @@ export function LeftPanel({ campaign, userId }: { campaign: Campaign; userId: st
         {/* Configurações da Grade (Grid) */}
         <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-2.5">
           <label className="flex items-center justify-between text-xs text-[#E8EDF6] cursor-pointer">
-            <span className="font-medium">Exibir Grade</span>
+            <span className="font-medium">Mostrar grade</span>
             <input
               type="checkbox"
               checked={grid.enabled}
@@ -168,7 +176,7 @@ export function LeftPanel({ campaign, userId }: { campaign: Campaign; userId: st
           {isGm && (
             <div className="mt-2 text-xs text-[#B4BECC]">
               <div className="flex justify-between mb-1">
-                <span>Tamanho da célula:</span>
+                <span>Tamanho da célula</span>
                 <strong className="font-num text-[#A98BFF]">{grid.size}px</strong>
               </div>
               <input
@@ -187,12 +195,12 @@ export function LeftPanel({ campaign, userId }: { campaign: Campaign; userId: st
         {isGm && (
           <div className="mt-2 flex flex-col gap-2 pt-2 border-t border-white/[0.07]">
             <button className="btn btn-ghost text-xs w-full" onClick={() => fileRef.current?.click()} disabled={uploading}>
-              {uploading ? '⏳ Enviando Mapa...' : '🗺️ Trocar Mapa'}
+              {uploading ? 'Enviando mapa…' : <><MapTrifold size={16} /> Trocar mapa</>}
             </button>
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onMapFile} />
 
             <button className="btn btn-accent text-xs w-full shadow-md" onClick={addToken}>
-              ➕ Novo Token / PNJ
+              <Plus size={16} /> Novo token
             </button>
           </div>
         )}

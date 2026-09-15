@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { CaretLeft, CaretRight, ChatCircleDots, Scroll, Sparkle } from '@phosphor-icons/react';
 import { ChatPanel } from './ChatPanel';
 import { listCampaignSheets } from '../api/client';
 import { useAuthStore } from '../store/useAuthStore';
@@ -32,11 +33,11 @@ export function RightPanel({
   if (collapsed) {
     return (
       <button
-        className="btn btn-ghost m-2 self-start text-[#A98BFF]"
+        className="btn btn-ghost m-2 inline-flex items-center justify-center gap-1.5 self-start text-[#A98BFF]"
         onClick={() => setCollapsed(false)}
         title="Expandir painel de Chat / Fichas"
       >
-        ◀ Chat & Fichas
+        <CaretLeft size={16} /> Chat e fichas
       </button>
     );
   }
@@ -47,24 +48,24 @@ export function RightPanel({
       <div className="flex items-center justify-between border-b border-white/[0.07] bg-white/[0.02] p-2">
         <div className="flex flex-1 gap-1">
           <button
-            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
+            className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
               tab === 'chat'
                 ? 'bg-[#A98BFF]/15 text-[#A98BFF] border border-[#A98BFF]/30 shadow-sm'
                 : 'text-[#B4BECC] hover:text-white hover:bg-white/[0.04]'
             }`}
             onClick={() => setTab('chat')}
           >
-            📜 Chat & Dados
+            <ChatCircleDots size={16} /> Chat
           </button>
           <button
-            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
+            className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
               tab === 'sheets'
                 ? 'bg-[#A98BFF]/15 text-[#A98BFF] border border-[#A98BFF]/30 shadow-sm'
                 : 'text-[#B4BECC] hover:text-white hover:bg-white/[0.04]'
             }`}
             onClick={() => setTab('sheets')}
           >
-            📋 Fichas
+            <Scroll size={16} /> Fichas
           </button>
         </div>
         <button
@@ -72,7 +73,7 @@ export function RightPanel({
           onClick={() => setCollapsed(true)}
           title="Recolher Painel"
         >
-          ▶
+          <CaretRight size={16} />
         </button>
       </div>
 
@@ -83,13 +84,13 @@ export function RightPanel({
           <div className="flex flex-col gap-2 p-3 text-sm">
             <div className="flex justify-between items-center mb-1">
               <h4 className="text-xs font-medium text-[#7C8899]">
-                Fichas da Campanha ({sheets.length})
+                Fichas da campanha (<span className="font-num">{sheets.length}</span>)
               </h4>
               <button
                 onClick={() => setShowWizard(true)}
                 className="btn btn-accent text-[11px] px-2.5 py-1"
               >
-                ✨ Assistente D&D
+                <Sparkle size={14} /> Assistente D&D
               </button>
             </div>
 
@@ -114,7 +115,7 @@ export function RightPanel({
                 </div>
                 <div className="flex flex-col items-end">
                   <span className="tag bg-red-950/60 border-red-500/40 text-red-300 font-num text-[10px]">
-                    ❤️ HP {s.derivedStats.hp.current}/{s.derivedStats.hp.max}
+                    PV {s.derivedStats.hp.current}/{s.derivedStats.hp.max}
                   </span>
                 </div>
               </button>
