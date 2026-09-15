@@ -149,34 +149,6 @@
   }
 }
 
-/* ───── Legado da mesa: classes usadas por TopBar, LeftPanel, RightPanel e ChatPanel. Sai na etapa 2. ───── */
-@layer components {
-  .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-violet-400/20 bg-[#A98BFF] px-4 py-2 text-sm font-semibold text-[#100821] shadow-md shadow-violet-950/30 transition-all duration-200 hover:border-violet-400/40 hover:bg-[#8B6BF5] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50;
-  }
-  .btn-accent {
-    @apply bg-[#A98BFF] font-semibold text-[#100821] shadow-violet-500/20 hover:bg-[#8B6BF5];
-  }
-  .btn-ghost {
-    @apply border border-white/[0.07] bg-white/[0.03] text-[#E8EDF6] hover:border-violet-400/30 hover:bg-white/[0.06] hover:text-white;
-  }
-  .input {
-    @apply w-full rounded-lg border border-white/[0.07] bg-white/[0.02] px-3.5 py-2 text-sm text-[#E8EDF6] outline-none transition-all duration-200 placeholder:text-[#7C8899] focus:border-[#A98BFF] focus:ring-1 focus:ring-[#A98BFF]/30;
-  }
-  .panel {
-    @apply flex flex-col border-white/[0.07] bg-[#060C14]/90 backdrop-blur-lg;
-  }
-  .tag {
-    @apply rounded-full border border-white/[0.07] bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-[#B4BECC];
-  }
-  .tag-gm {
-    @apply border-[#A98BFF]/30 bg-[#A98BFF]/15 font-semibold text-[#A98BFF];
-  }
-  .glow-purple {
-    box-shadow: 0 0 20px rgba(169, 139, 255, 0.15);
-  }
-}
-
 * {
   scrollbar-width: thin;
   scrollbar-color: rgba(169, 139, 255, 0.2) transparent;

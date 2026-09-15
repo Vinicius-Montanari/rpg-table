@@ -1,15 +1,22 @@
 import { useEffect, useState } from 'react';
 import { useAuthStore } from '../store/useAuthStore';
+import { useMesaStore } from '../store/useMesaStore';
 import { connectToCampaign, disconnect, emitRemoveToken } from '../realtime/socket';
-import { RightPanel } from './RightPanel';
 import { BoardCanvas } from './BoardCanvas';
-import { SheetBuilder } from './SheetBuilder';
 import { ContextMenu, type MenuItem } from './ContextMenu';
+import { ActionDock } from './board/ActionDock';
+import { BestiaryDrawer } from './board/BestiaryDrawer';
+import { ChatDrawer } from './board/ChatDrawer';
+import { DocRail } from './board/DocRail';
 import { PartyPanel } from './board/PartyPanel';
 import { PresencePill } from './board/PresencePill';
+import { RollToasts } from './board/RollToasts';
 import { SessionPill } from './board/SessionPill';
+import { SheetDrawer } from './board/SheetDrawer';
+import { SheetsDrawer } from './board/SheetsDrawer';
 import { ToolRail } from './board/ToolRail';
 import { useParty } from './board/useParty';
+import { toast } from '@/components/ui/sonner';
 import type { Campaign, Token } from '../types';
 
 interface MenuState {
@@ -21,21 +28,29 @@ interface MenuState {
 export function BoardView({ campaign, onLeave }: { campaign: Campaign; onLeave: () => void }) {
   const token = useAuthStore((s) => s.token)!;
   const user = useAuthStore((s) => s.user)!;
-  const [openSheetId, setOpenSheetId] = useState<string | null>(null);
+  const drawer = useMesaStore((s) => s.drawer);
+  const sheetId = useMesaStore((s) => s.sheetId);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const { party, reload } = useParty(campaign.id);
   const isGm = campaign.role === 'GM';
+  const ownSheet = party.find((p) => p.ownerId === user.id);
 
   useEffect(() => {
     connectToCampaign(token, campaign.id);
     return () => disconnect();
   }, [token, campaign.id]);
 
+  function openSheet(id: string) {
+    const mine = party.some((p) => p.sheetId === id && p.ownerId === user.id);
+    if (isGm || mine) useMesaStore.getState().openDrawer('sheet', id);
+    else toast('Só o dono da ficha e o mestre abrem esta ficha.');
+  }
+
   function buildMenuItems(m: MenuState): MenuItem[] {
     const items: MenuItem[] = [];
     if (m.token?.characterSheetId) {
-      const sheetId = m.token.characterSheetId;
-      items.push({ label: 'Abrir ficha', onClick: () => setOpenSheetId(sheetId) });
+      const id = m.token.characterSheetId;
+      items.push({ label: 'Abrir ficha', onClick: () => openSheet(id) });
     }
     if (m.token && isGm) {
       const tokenId = m.token.id;
@@ -51,7 +66,7 @@ export function BoardView({ campaign, onLeave }: { campaign: Campaign; onLeave: 
       </div>
 
       <div className="relative hidden h-screen overflow-hidden bg-background lg:block">
-        <BoardCanvas campaignId={campaign.id} userId={user.id} role={campaign.role} onOpenSheet={setOpenSheetId} onContextMenu={(p) => setMenu(p)} />
+        <BoardCanvas campaignId={campaign.id} userId={user.id} role={campaign.role} onOpenSheet={openSheet} onContextMenu={(p) => setMenu(p)} />
         <SessionPill campaign={campaign} onLeave={onLeave} />
         <PresencePill campaign={campaign} onLeave={onLeave} />
 
@@ -60,11 +75,14 @@ export function BoardView({ campaign, onLeave }: { campaign: Campaign; onLeave: 
           <ToolRail campaign={campaign} userId={user.id} onTokenCreated={reload} />
         </div>
 
-        <div className="absolute top-[84px] right-4 bottom-4 z-10 flex">
-          <RightPanel campaign={campaign} onOpenSheet={setOpenSheetId} />
-        </div>
+        <DocRail campaign={campaign} ownSheet={ownSheet} />
+        {drawer === 'sheet' && sheetId && <SheetDrawer key={sheetId} campaign={campaign} sheetId={sheetId} />}
+        {drawer === 'chat' && <ChatDrawer campaign={campaign} />}
+        {isGm && drawer === 'sheets' && <SheetsDrawer campaign={campaign} />}
+        {isGm && drawer === 'bestiary' && <BestiaryDrawer campaign={campaign} userId={user.id} />}
+        {!isGm && <ActionDock member={ownSheet} />}
+        <RollToasts />
 
-        {openSheetId && <SheetBuilder sheetId={openSheetId} mode="board" campaignId={campaign.id} onClose={() => setOpenSheetId(null)} />}
         {menu && <ContextMenu x={menu.x} y={menu.y} items={buildMenuItems(menu)} onClose={() => setMenu(null)} />}
       </div>
     </>

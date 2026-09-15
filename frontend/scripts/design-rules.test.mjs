@@ -26,7 +26,6 @@ describe('findViolations', () => {
 
   it('acusa hex cravado em superfície, exceto nos arquivos legados da mesa', () => {
     expect(rules('src/components/Foo.tsx', '<div className="bg-[#050A11]" />')).toEqual(['hex-surface']);
-    expect(rules('src/components/RightPanel.tsx', '<div className="bg-[#050A11]" />')).toEqual([]);
     expect(rules('src/index.css', '.btn { @apply bg-[#A98BFF]; }')).toEqual([]);
   });
 
