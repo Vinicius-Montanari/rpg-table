@@ -33,7 +33,10 @@ export type SheetFieldType =
   | 'text'
   | 'longtext'
   | 'resource'
-  | 'checkbox';
+  | 'checkbox'
+  | 'attack'
+  | 'spell'
+  | 'item';
 
 export interface SheetField {
   id: string;
@@ -43,6 +46,19 @@ export interface SheetField {
   modifier?: number;
   ability?: string;
   proficient?: boolean;
+  attackBonus?: number;
+  damage?: string;
+  damageType?: string;
+  /** 0 = truque */
+  spellLevel?: number;
+  saveAbility?: string;
+  saveDc?: number;
+  heal?: string;
+  quantity?: number;
+  /** Máximo de um 'resource'. */
+  max?: number;
+  /** Marca o 'resource' como espaços de magia desse nível. */
+  spellSlotLevel?: number;
 }
 
 export interface SheetSection {
