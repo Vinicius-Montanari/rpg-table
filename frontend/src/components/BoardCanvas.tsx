@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { useBoardStore } from '../store/useBoardStore';
+import { useMesaStore, PING_MS } from '../store/useMesaStore';
 import { useToolStore } from '../store/useToolStore';
-import { snapToCell } from '../board/grid';
-import { emitMoveToken, emitUpdateFog } from '../realtime/socket';
+import { snapToCell, type Cell } from '../board/grid';
+import { cellDistance, formatMeters } from '../board/measure';
+import { emitMapPing, emitMoveToken, emitUpdateFog } from '../realtime/socket';
 import { throttle } from '../utils/throttle';
 import type { CampaignRole, FogReveal, Token } from '../types';
 
@@ -23,7 +25,7 @@ interface Camera {
 function colorFor(id: string): string {
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 360;
-  return `hsl(${h}, 65%, 55%)`;
+  return `hsl(${h}, 55%, 68%)`;
 }
 
 export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMenu }: Props) {
@@ -37,6 +39,7 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
   const spaceHeld = useRef(false);
   const drag = useRef<{ tokenId: string; worldX: number; worldY: number } | null>(null);
   const fogPainting = useRef(false);
+  const measure = useRef<{ a: Cell; b: Cell; dragging: boolean } | null>(null);
 
   // Lazy rendering: só redesenha quando algo muda (economiza CPU/bateria).
   const dirty = useRef(true);
@@ -59,6 +62,21 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
     const c = cam.current;
     return { x: wx * c.scale + c.offsetX, y: wy * c.scale + c.offsetY };
   };
+
+  const cellAt = (wx: number, wy: number): Cell => {
+    const size = useBoardStore.getState().grid.size;
+    return { x: Math.floor(wx / size), y: Math.floor(wy / size) };
+  };
+
+  const publishCenter = useRef(
+    throttle(() => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const c = screenToWorld(canvas.width / 2, canvas.height / 2);
+      const cell = cellAt(c.x, c.y);
+      useMesaStore.getState().setViewCenter(cell.x, cell.y);
+    }, 150),
+  );
 
   useEffect(() => {
     let raf = 0;
@@ -92,6 +110,26 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
       dirty.current = true;
       applyMap(s.mapUrl);
     });
+    const unsubMesa = useMesaStore.subscribe((s, prev) => {
+      if (s.focus && s.focus !== prev.focus) {
+        const size = useBoardStore.getState().grid.size;
+        const c = cam.current;
+        const wx = s.focus.x * size + size / 2;
+        const wy = s.focus.y * size + size / 2;
+        c.offsetX = canvas.width / 2 - wx * c.scale;
+        c.offsetY = canvas.height / 2 - wy * c.scale;
+        s.addPing(wx, wy, true);
+        publishCenter.current();
+      }
+      if (s.pings !== prev.pings) dirty.current = true;
+    });
+    // Trocar de ferramenta apaga a medida na tela.
+    const unsubTool = useToolStore.subscribe((s, prev) => {
+      if (s.tool !== prev.tool && measure.current) {
+        measure.current = null;
+        dirty.current = true;
+      }
+    });
 
     function resize() {
       const w = wrapRef.current?.clientWidth ?? 800;
@@ -101,6 +139,7 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
       fog.width = w;
       fog.height = h;
       markDirty();
+      publishCenter.current();
     }
     resize();
     const ro = new ResizeObserver(resize);
@@ -156,8 +195,8 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
         ctx.lineWidth = 2 / c.scale;
         ctx.strokeStyle = '#0008';
         ctx.stroke();
-        ctx.fillStyle = '#fff';
-        ctx.font = `${Math.max(10, size * 0.22)}px system-ui`;
+        ctx.fillStyle = '#0b0f16';
+        ctx.font = `600 ${Math.max(10, size * 0.22)}px Poppins, system-ui, sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(t.name.slice(0, 10), cx, cy);
@@ -171,7 +210,7 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
           const barY = py - barH - 4 / c.scale;
           ctx.fillStyle = '#000a';
           ctx.fillRect(barX, barY, barW, barH);
-          ctx.fillStyle = ratio > 0.3 ? '#34d058' : '#e0455a';
+          ctx.fillStyle = ratio > 0.5 ? '#34D399' : ratio > 0.25 ? '#FBBF24' : '#F87171';
           ctx.fillRect(barX, barY, barW * ratio, barH);
         }
       }
@@ -195,6 +234,57 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
       ctx.drawImage(fog, 0, 0);
       ctx.globalAlpha = 1;
 
+      // Medida (célula a célula, diagonal vale 1).
+      if (measure.current) {
+        const { a, b } = measure.current;
+        const size = grid.size;
+        const pa = worldToScreen(a.x * size + size / 2, a.y * size + size / 2);
+        const pb = worldToScreen(b.x * size + size / 2, b.y * size + size / 2);
+        ctx.save();
+        ctx.strokeStyle = '#E8EDF6';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(pa.x, pa.y);
+        ctx.lineTo(pb.x, pb.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        for (const p of [pa, pb]) {
+          ctx.fillStyle = '#E8EDF6';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const label = formatMeters(cellDistance(a, b));
+        ctx.font = '600 12px Poppins, system-ui, sans-serif';
+        const w = ctx.measureText(label).width + 16;
+        ctx.fillStyle = 'rgba(6, 11, 19, 0.9)';
+        ctx.beginPath();
+        ctx.roundRect(pb.x + 10, pb.y - 26, w, 22, 6);
+        ctx.fill();
+        ctx.fillStyle = '#E8EDF6';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, pb.x + 18, pb.y - 15);
+        ctx.restore();
+      }
+
+      // Sinais de "apontar": dois anéis que se expandem por PING_MS.
+      const now = performance.now();
+      for (const ping of useMesaStore.getState().pings) {
+        const k = (now - ping.at) / PING_MS;
+        if (k < 0 || k >= 1) continue;
+        const s = worldToScreen(ping.x, ping.y);
+        for (let j = 0; j < 2; j++) {
+          const kk = (k * 1.4 + j * 0.3) % 1;
+          ctx.strokeStyle = `rgba(169, 139, 255, ${(1 - kk) * 0.9})`;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, 8 + kk * 46, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
       if (import.meta.env.DEV) {
         (window as unknown as { __canvasDraws?: number }).__canvasDraws =
           ((window as unknown as { __canvasDraws?: number }).__canvasDraws ?? 0) + 1;
@@ -202,6 +292,11 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
     }
 
     function frame() {
+      const { pings, prunePings } = useMesaStore.getState();
+      if (pings.length) {
+        prunePings(performance.now());
+        dirty.current = true;
+      }
       if (dirty.current) {
         draw();
         dirty.current = false;
@@ -214,6 +309,8 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
       cancelAnimationFrame(raf);
       ro.disconnect();
       unsubStore();
+      unsubMesa();
+      unsubTool();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role]);
@@ -239,6 +336,18 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
     const { sx, sy } = localXY(e);
     const world = screenToWorld(sx, sy);
     const tool = useToolStore.getState().tool;
+    if (e.button === 0 && tool !== 'measure') measure.current = null;
+    if (e.button === 0 && tool === 'measure') {
+      const cell = cellAt(world.x, world.y);
+      measure.current = { a: cell, b: cell, dragging: true };
+      markDirty();
+      return;
+    }
+    if (e.button === 0 && tool === 'ping') {
+      useMesaStore.getState().addPing(world.x, world.y, true);
+      emitMapPing(campaignId, world.x, world.y);
+      return;
+    }
 
     if (e.button === 1 || (e.button === 0 && spaceHeld.current)) {
       pan.current = { active: true, lastX: sx, lastY: sy };
@@ -267,9 +376,15 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
       pan.current.lastX = sx;
       pan.current.lastY = sy;
       markDirty();
+      publishCenter.current();
       return;
     }
     const world = screenToWorld(sx, sy);
+    if (measure.current?.dragging) {
+      measure.current.b = cellAt(world.x, world.y);
+      markDirty();
+      return;
+    }
     if (fogPainting.current) {
       paintFog(world.x, world.y);
       return;
@@ -285,6 +400,10 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
   }
 
   function onMouseUp() {
+    if (measure.current?.dragging) {
+      measure.current.dragging = false;
+      return;
+    }
     if (pan.current.active) {
       pan.current.active = false;
       return;
@@ -340,6 +459,7 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
       cam.current.offsetX += (after.x - before.x) * cam.current.scale;
       cam.current.offsetY += (after.y - before.y) * cam.current.scale;
       markDirty();
+      publishCenter.current();
     }
     canvas.addEventListener('wheel', onWheel, { passive: false });
     return () => canvas.removeEventListener('wheel', onWheel);
@@ -362,7 +482,7 @@ export function BoardCanvas({ campaignId, userId, role, onOpenSheet, onContextMe
   }, []);
 
   const tool = useToolStore((s) => s.tool);
-  const cursor = tool === 'fog' && role === 'GM' ? 'cell' : 'grab';
+  const cursor = tool === 'fog' && role === 'GM' ? 'cell' : tool === 'measure' || tool === 'ping' ? 'crosshair' : 'grab';
 
   return (
     <div className="absolute inset-0 overflow-hidden bg-background" ref={wrapRef}>

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
+import { Scroll, Trash } from '@phosphor-icons/react';
 import { useAuthStore } from '../store/useAuthStore';
 import { useMesaStore } from '../store/useMesaStore';
 import { connectToCampaign, disconnect, emitRemoveToken } from '../realtime/socket';
 import { BoardCanvas } from './BoardCanvas';
-import { ContextMenu, type MenuItem } from './ContextMenu';
+import { TokenMenu, type TokenMenuItem } from './board/TokenMenu';
 import { ActionDock } from './board/ActionDock';
 import { BestiaryDrawer } from './board/BestiaryDrawer';
 import { ChatDrawer } from './board/ChatDrawer';
@@ -46,15 +47,15 @@ export function BoardView({ campaign, onLeave }: { campaign: Campaign; onLeave: 
     else toast('Só o dono da ficha e o mestre abrem esta ficha.');
   }
 
-  function buildMenuItems(m: MenuState): MenuItem[] {
-    const items: MenuItem[] = [];
+  function buildMenuItems(m: MenuState): TokenMenuItem[] {
+    const items: TokenMenuItem[] = [];
     if (m.token?.characterSheetId) {
       const id = m.token.characterSheetId;
-      items.push({ label: 'Abrir ficha', onClick: () => openSheet(id) });
+      items.push({ label: 'Abrir ficha', icon: <Scroll size={16} />, onSelect: () => openSheet(id) });
     }
     if (m.token && isGm) {
       const tokenId = m.token.id;
-      items.push({ label: 'Remover token', danger: true, onClick: () => emitRemoveToken(campaign.id, tokenId) });
+      items.push({ label: 'Remover token', icon: <Trash size={16} />, danger: true, onSelect: () => emitRemoveToken(campaign.id, tokenId) });
     }
     return items;
   }
@@ -66,7 +67,7 @@ export function BoardView({ campaign, onLeave }: { campaign: Campaign; onLeave: 
       </div>
 
       <div className="relative hidden h-screen overflow-hidden bg-background lg:block">
-        <BoardCanvas campaignId={campaign.id} userId={user.id} role={campaign.role} onOpenSheet={openSheet} onContextMenu={(p) => setMenu(p)} />
+        <BoardCanvas campaignId={campaign.id} userId={user.id} role={campaign.role} onOpenSheet={openSheet} onContextMenu={(p) => setMenu(p.token ? p : null)} />
         <SessionPill campaign={campaign} onLeave={onLeave} />
         <PresencePill campaign={campaign} onLeave={onLeave} />
 
@@ -83,7 +84,7 @@ export function BoardView({ campaign, onLeave }: { campaign: Campaign; onLeave: 
         {!isGm && <ActionDock member={ownSheet} />}
         <RollToasts />
 
-        {menu && <ContextMenu x={menu.x} y={menu.y} items={buildMenuItems(menu)} onClose={() => setMenu(null)} />}
+        {menu && <TokenMenu key={`${menu.x}-${menu.y}`} x={menu.x} y={menu.y} items={buildMenuItems(menu)} onClose={() => setMenu(null)} />}
       </div>
     </>
   );
