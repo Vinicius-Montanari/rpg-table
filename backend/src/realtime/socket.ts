@@ -1,7 +1,7 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
 import { verifyAccessToken } from '../config/jwt.js';
-import { getMemberRole } from '../models/campaign.model.js';
+import { getMemberRole, type CampaignRole } from '../models/campaign.model.js';
 import { findById } from '../models/user.model.js';
 import { redis } from '../config/redis.js';
 import { registerChatHandlers, sendChatHistory } from './chat.js';
@@ -21,6 +21,8 @@ export interface SocketData {
   /** Carregado de forma lazy (ver ensureUsername em chat.ts). */
   username?: string;
   campaigns: Set<string>;
+  /** Papel em cada campanha em que entrou. */
+  roles: Map<string, CampaignRole>;
 }
 
 /** Presença em memória: campanha -> (userId -> username) dos usuários online. */
@@ -57,6 +59,7 @@ export function attachRealtime(httpServer: HttpServer): Server {
       const data = socket.data as SocketData;
       data.userId = payload.sub;
       data.campaigns = new Set<string>();
+      data.roles = new Map();
       next();
     } catch {
       next(new Error('Unauthorized'));
@@ -88,6 +91,7 @@ export function attachRealtime(httpServer: HttpServer): Server {
 
       await socket.join(roomName(campaignId));
       data.campaigns.add(campaignId);
+      data.roles.set(campaignId, role);
       await redis.sadd(onlineUsersKey(campaignId), data.userId);
 
       // Presença com nome (carrega o username se ainda não estiver em cache).

@@ -4,6 +4,7 @@ export const createCampaignSchema = z.object({
   name: z.string().trim().min(2, 'Nome deve ter ao menos 2 caracteres').max(150),
   description: z.string().trim().max(5000).optional(),
   system: z.enum(['dnd5e', 'custom']).optional(),
+  settings: z.object({ hpVisibility: z.enum(['numbers', 'bar', 'hidden']).optional() }).optional(),
 });
 
 export const joinCampaignSchema = z.object({
@@ -12,3 +13,7 @@ export const joinCampaignSchema = z.object({
 
 export type CreateCampaignInput = z.infer<typeof createCampaignSchema>;
 export type JoinCampaignInput = z.infer<typeof joinCampaignSchema>;
+
+export const updateCampaignSettingsSchema = z.object({
+  hpVisibility: z.enum(['numbers', 'bar', 'hidden']),
+});

@@ -5,6 +5,15 @@ export type CampaignRole = 'GM' | 'PLAYER';
 
 export type CampaignSystem = 'dnd5e' | 'custom';
 
+export type HpVisibility = 'numbers' | 'bar' | 'hidden';
+
+export interface CampaignSettings {
+  /** Quanto do PV dos outros o jogador vê. Padrão: 'bar'. */
+  hpVisibility?: HpVisibility;
+}
+
+export const hpVisibilityOf = (settings: CampaignSettings | null | undefined): HpVisibility => settings?.hpVisibility ?? 'bar';
+
 export interface Campaign {
   id: string;
   name: string;
@@ -12,6 +21,7 @@ export interface Campaign {
   invite_code: string;
   creator_id: string;
   system: CampaignSystem;
+  settings: CampaignSettings;
   created_at: Date;
 }
 
@@ -52,6 +62,7 @@ export async function createCampaign(input: {
   description?: string | null;
   creatorId: string;
   system?: CampaignSystem;
+  settings?: CampaignSettings;
 }): Promise<Campaign> {
   const client = await pgPool.connect();
   try {
@@ -59,10 +70,10 @@ export async function createCampaign(input: {
     const inviteCode = await generateUniqueInviteCode();
 
     const { rows } = await client.query<Campaign>(
-      `INSERT INTO campaigns (name, description, invite_code, creator_id, system)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO campaigns (name, description, invite_code, creator_id, system, settings)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING *`,
-      [input.name, input.description ?? null, inviteCode, input.creatorId, input.system ?? 'custom'],
+      [input.name, input.description ?? null, inviteCode, input.creatorId, input.system ?? 'custom', JSON.stringify(input.settings ?? {})],
     );
     const campaign = rows[0];
 
@@ -148,4 +159,13 @@ export async function addPlayer(campaignId: string, userId: string): Promise<boo
 /** Deleta a campanha (cascade remove os membros). */
 export async function deleteCampaign(id: string): Promise<void> {
   await pgPool.query('DELETE FROM campaigns WHERE id = $1', [id]);
+}
+
+/** Mescla as configurações informadas nas atuais. */
+export async function updateCampaignSettings(id: string, patch: CampaignSettings): Promise<Campaign | null> {
+  const { rows } = await pgPool.query<Campaign>(
+    `UPDATE campaigns SET settings = settings || $2::jsonb WHERE id = $1 RETURNING *`,
+    [id, JSON.stringify(patch)],
+  );
+  return rows[0] ?? null;
 }

@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
 import { createSheetSchema, saveTemplateSchema, updateSheetSchema } from '../schemas/sheet.schema.js';
-import { getMemberRole } from '../models/campaign.model.js';
+import { findCampaignById, getMemberRole, hpVisibilityOf } from '../models/campaign.model.js';
 import {
   createSheet,
   deleteSheet,
@@ -12,7 +12,7 @@ import {
 } from '../models/sheet.model.js';
 import { createTemplate, getTemplateById, listTemplatesByOwner } from '../models/sheet-template.model.js';
 import type { SheetSection } from '../sheets/templates.js';
-import { toPartyMember } from '../sheets/party.js';
+import { redactPartyMember, toPartyMember } from '../sheets/party.js';
 
 /** POST /api/sheets — cria ficha (pessoal se sem campaignId). */
 export async function create(request: FastifyRequest, reply: FastifyReply) {
@@ -84,7 +84,10 @@ export async function listParty(request: FastifyRequest<{ Params: { id: string }
   if (!role) return reply.status(403).send({ error: 'Você não participa desta campanha' });
 
   const sheets = await listSheetsByCampaign(campaignId);
-  return reply.status(200).send({ party: sheets.map(toPartyMember) });
+  const campaign = await findCampaignById(campaignId);
+  const viewer = { userId: request.authUser!.id, isGm: role === 'GM' };
+  const visibility = hpVisibilityOf(campaign?.settings);
+  return reply.status(200).send({ party: sheets.map((s) => redactPartyMember(toPartyMember(s), viewer, visibility)) });
 }
 
 /** GET /api/sheets/:id */

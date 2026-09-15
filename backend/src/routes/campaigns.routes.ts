@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { authenticate } from '../middlewares/authenticate.js';
-import { create, join, list, remove } from '../controllers/campaigns.controller.js';
+import { create, join, list, remove, updateSettings } from '../controllers/campaigns.controller.js';
 import { uploadImage, uploadMap } from '../controllers/upload.controller.js';
 import { listForCampaign, listParty } from '../controllers/sheets.controller.js';
 import {
@@ -20,6 +20,7 @@ export async function campaignRoutes(app: FastifyInstance) {
   app.get('/', list);
   app.post('/join', join);
   app.delete('/:id', remove);
+  app.patch('/:id/settings', updateSettings);
   app.post('/:id/map', uploadMap);
   app.post('/:id/image', uploadImage);
   app.get('/:id/sheets', listForCampaign);

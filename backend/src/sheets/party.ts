@@ -40,3 +40,10 @@ export function toPartyMember(sheet: CharacterSheet): PartyMember {
     hpPercent: hp.max > 0 ? Math.round(Math.max(0, Math.min(1, hp.current / hp.max)) * 100) : null,
   };
 }
+
+/** Aplica a visibilidade de PV da campanha ao que um membro vê de um personagem. */
+export function redactPartyMember(member: PartyMember, viewer: { userId: string; isGm: boolean }, visibility: 'numbers' | 'bar' | 'hidden'): PartyMember {
+  if (viewer.isGm || viewer.userId === member.ownerId || visibility === 'numbers') return member;
+  if (visibility === 'bar') return { ...member, hp: null };
+  return { ...member, hp: null, hpPercent: null };
+}

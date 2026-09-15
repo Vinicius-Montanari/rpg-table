@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
-import { createCampaignSchema, joinCampaignSchema } from '../schemas/campaign.schema.js';
+import { createCampaignSchema, joinCampaignSchema, updateCampaignSettingsSchema } from '../schemas/campaign.schema.js';
 import {
   addPlayer,
   createCampaign,
@@ -9,8 +9,11 @@ import {
   findCampaignById,
   getMemberRole,
   listCampaignsForUser,
+  updateCampaignSettings,
 } from '../models/campaign.model.js';
 import { cleanupCampaignData } from '../services/campaign-cleanup.service.js';
+import { getIO } from '../realtime/io.js';
+import { roomName } from '../realtime/socket.js';
 
 /** POST /api/campaigns */
 export async function create(request: FastifyRequest, reply: FastifyReply) {
@@ -29,6 +32,7 @@ export async function create(request: FastifyRequest, reply: FastifyReply) {
     description: data.description ?? null,
     creatorId: request.authUser!.id,
     system: data.system,
+    settings: data.settings,
   });
 
   return reply.status(201).send({ campaign: { ...campaign, role: 'GM' as const } });
@@ -87,4 +91,24 @@ export async function remove(
   await deleteCampaign(id); // cascade remove os membros
 
   return reply.status(200).send({ message: 'Campanha deletada com sucesso' });
+}
+
+/** PATCH /api/campaigns/:id/settings — só o mestre. */
+export async function updateSettings(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+  const role = await getMemberRole(request.params.id, request.authUser!.id);
+  if (!role) return reply.status(403).send({ error: 'Você não participa desta campanha' });
+  if (role !== 'GM') return reply.status(403).send({ error: 'Apenas o mestre muda as configurações da mesa' });
+
+  let data;
+  try {
+    data = updateCampaignSettingsSchema.parse(request.body);
+  } catch (err) {
+    if (err instanceof ZodError) return reply.status(400).send({ error: 'Dados inválidos', details: err.issues });
+    throw err;
+  }
+
+  const campaign = await updateCampaignSettings(request.params.id, data);
+  if (!campaign) return reply.status(404).send({ error: 'Campanha não encontrada' });
+  getIO()?.to(roomName(campaign.id)).emit('campaign_settings_updated', { settings: campaign.settings });
+  return reply.status(200).send({ campaign: { ...campaign, role } });
 }
