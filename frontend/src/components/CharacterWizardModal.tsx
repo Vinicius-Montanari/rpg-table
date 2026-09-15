@@ -1,13 +1,38 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { ArrowLeft, ArrowRight, Heart } from '@phosphor-icons/react';
 import { useAuthStore } from '../store/useAuthStore';
 import { createSheet, updateSheet } from '../api/client';
-import {
-  SRD_RACES,
-  SRD_CLASSES,
-  SRD_SKILLS,
-  SRD_BACKGROUNDS,
-} from '../data/srdData';
+import { SRD_RACES, SRD_CLASSES, SRD_SKILLS, SRD_BACKGROUNDS } from '../data/srdData';
 import type { SheetSection, SheetField } from '../types';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Field } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
+
+const STEPS = ['Conceito e raça', 'Classe e atributos', 'Perícias', 'Revisão'] as const;
+const ABILITIES = ['FOR', 'DES', 'CON', 'INT', 'SAB', 'CAR'] as const;
+type Step = 1 | 2 | 3 | 4;
+const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+
+function OptionCard({ selected, disabled, onClick, children }: { selected: boolean; disabled?: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={selected}
+      className={cn(
+        'rounded-xl border p-3.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+        selected ? 'border-primary/60 bg-primary/10' : 'border-border/60 bg-card hover:border-primary/35',
+      )}
+    >
+      {children}
+    </button>
+  );
+}
 
 interface Props {
   campaignId?: string;
@@ -23,7 +48,7 @@ const ALIGNMENTS = [
 
 export function CharacterWizardModal({ campaignId, onClose, onCreated }: Props) {
   const token = useAuthStore((s) => s.token)!;
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [step, setStep] = useState<Step>(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -138,7 +163,7 @@ export function CharacterWizardModal({ campaignId, onClose, onCreated }: Props) 
 
   async function handleFinalSubmit() {
     if (!name.trim()) {
-      setError('Por favor, digite o nome do personagem.');
+      setError('Digite o nome do personagem.');
       setStep(1);
       return;
     }
@@ -180,378 +205,271 @@ export function CharacterWizardModal({ campaignId, onClose, onCreated }: Props) 
     }
   }
 
+  function next() {
+    if (step === 1 && !name.trim()) {
+      setError('Digite o nome do personagem para continuar.');
+      return;
+    }
+    setError('');
+    setStep((s) => Math.min(4, s + 1) as Step);
+  }
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4" onClick={onClose}>
-      <div
-        className="flex max-h-[90vh] w-[780px] flex-col rounded-2xl border border-white/[0.07] bg-[#060C14] shadow-2xl overflow-hidden relative text-[#E8EDF6] font-sans"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Topo do Assistente */}
-        <div className="flex items-center justify-between border-b border-white/[0.07] bg-white/[0.02] px-6 py-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#A98BFF]/30 bg-[#A98BFF]/10 text-xl text-[#A98BFF]">
-              ✨
-            </div>
-            <div>
-              <h2 className="font-display text-lg font-semibold text-[#E8EDF6]">
-                Assistente de Criação D&D 5ª Edição
-              </h2>
-              <span className="text-[11px] font-mono text-[#7C8899]">
-                Passo {step} de 4 — {step === 1 ? 'Conceito & Raça' : step === 2 ? 'Classe & Atributos' : step === 3 ? 'Perícias' : 'Revisão Final'}
-              </span>
-            </div>
-          </div>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-2xl p-0">
+        <DialogHeader className="border-b border-border/60 px-6 pt-5 pb-4">
+          <DialogTitle>Novo personagem D&D 5e</DialogTitle>
+          <DialogDescription>
+            Passo <span className="font-num">{step}</span> de <span className="font-num">4</span> · {STEPS[step - 1]}
+          </DialogDescription>
+          <ol className="mt-3 grid grid-cols-4 gap-2" aria-label="Progresso">
+            {STEPS.map((label, i) => (
+              <li key={label} className={cn('h-1 rounded-full', i < step ? 'bg-primary' : 'bg-muted')}>
+                <span className="sr-only">{label}</span>
+              </li>
+            ))}
+          </ol>
+        </DialogHeader>
 
-          <button className="btn btn-ghost text-xs px-2.5" onClick={onClose}>
-            ✕
-          </button>
-        </div>
+        {error && (
+          <p role="alert" className="border-b border-destructive/30 bg-destructive/10 px-6 py-2 text-sm text-destructive">
+            {error}
+          </p>
+        )}
 
-        {/* Barra de Progresso */}
-        <div className="h-1 w-full bg-white/[0.03]">
-          <div
-            className="h-full bg-gradient-to-r from-[#8B6BF5] to-[#A98BFF] transition-all duration-300"
-            style={{ width: `${(step / 4) * 100}%` }}
-          />
-        </div>
-
-        {error && <div className="bg-red-950/40 border-b border-red-500/30 px-6 py-2 text-xs text-red-300">{error}</div>}
-
-        {/* Conteúdo dos Passos */}
-        <div className="min-h-0 flex-1 overflow-y-auto p-6">
-          {/* PASSO 1: Conceito & Raça */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
           {step === 1 && (
-            <div className="space-y-5">
-              <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-4 space-y-4">
-                <h3 className="text-xs font-semibold text-[#A98BFF]">
-                  📜 Conceito do Herói
-                </h3>
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-medium text-[#B4BECC] mb-1">Nome do Personagem *</label>
-                    <input
-                      className="input font-semibold text-[#E8EDF6]"
-                      placeholder="Ex: Valerius Vane, Eldrin Lunaris..."
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-[#B4BECC] mb-1">Antecedente (Background)</label>
-                    <select
-                      className="input"
-                      value={background}
-                      onChange={(e) => setBackground(e.target.value)}
-                    >
+            <div className="space-y-6">
+              <section className="grid gap-4 sm:grid-cols-2">
+                <Field id="wiz-name" label="Nome do personagem">
+                  <Input id="wiz-name" autoFocus placeholder="Lyra Venhart" value={name} onChange={(e) => setName(e.target.value)} />
+                </Field>
+                <Field id="wiz-background" label="Antecedente">
+                  <Select value={background} onValueChange={setBackground}>
+                    <SelectTrigger id="wiz-background">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
                       {SRD_BACKGROUNDS.map((bg) => (
-                        <option key={bg.name} value={bg.name} className="bg-[#060C14] text-[#E8EDF6]">
-                          {bg.name} — {bg.trait}
-                        </option>
+                        <SelectItem key={bg.name} value={bg.name}>
+                          {bg.name}
+                        </SelectItem>
                       ))}
-                    </select>
-                  </div>
-                </div>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field id="wiz-alignment" label="Tendência" className="sm:col-span-2">
+                  <Select value={alignment} onValueChange={setAlignment}>
+                    <SelectTrigger id="wiz-alignment">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ALIGNMENTS.map((al) => (
+                        <SelectItem key={al} value={al}>
+                          {al}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </section>
 
-                <div>
-                  <label className="block text-xs font-medium text-[#B4BECC] mb-1">Alinhamento Moral</label>
-                  <select
-                    className="input"
-                    value={alignment}
-                    onChange={(e) => setAlignment(e.target.value)}
-                  >
-                    {ALIGNMENTS.map((al) => (
-                      <option key={al} value={al} className="bg-[#060C14] text-[#E8EDF6]">
-                        {al}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Seletor de Raça */}
-              <div className="space-y-3">
-                <h3 className="text-xs font-semibold text-[#E8EDF6]">
-                  🧝 Selecione a Raça do Personagem
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {Object.entries(SRD_RACES).map(([key, r]) => {
-                    const isSelected = raceKey === key;
-                    return (
-                      <div
-                        key={key}
-                        onClick={() => setRaceKey(key)}
-                        className={`cursor-pointer rounded-xl border p-3.5 transition-all ${
-                          isSelected
-                            ? 'border-[#A98BFF] bg-[#A98BFF]/15 shadow-lg glow-purple'
-                            : 'border-white/[0.07] bg-white/[0.02] hover:border-[#A98BFF]/40'
-                        }`}
-                      >
-                        <div className="flex justify-between items-center mb-1">
-                          <span className="font-semibold text-sm text-[#A98BFF]">{r.name}</span>
-                          <span className="text-[10px] font-num text-[#7C8899]">{r.speed}ft</span>
-                        </div>
-                        <p className="text-[11px] text-[#B4BECC] line-clamp-2 mb-2">{r.description}</p>
-                        <div className="flex flex-wrap gap-1">
-                          {Object.entries(r.abilityBonuses).map(([ab, bonus]) => (
-                            <span key={ab} className="tag text-[9px] bg-[#A98BFF]/15 text-[#A98BFF] font-num">
-                              +{bonus} {ab}
-                            </span>
-                          ))}
-                        </div>
+              <section>
+                <h3 className="mb-3 text-[15px] font-semibold">Raça</h3>
+                <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
+                  {Object.entries(SRD_RACES).map(([key, r]) => (
+                    <OptionCard key={key} selected={raceKey === key} onClick={() => setRaceKey(key)}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold">{r.name}</span>
+                        <span className="font-num text-xs text-muted-foreground">{r.speed} ft</span>
                       </div>
-                    );
-                  })}
+                      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{r.description}</p>
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {Object.entries(r.abilityBonuses).map(([ab, bonus]) => (
+                          <Badge key={ab} variant="neutral" className="font-num">
+                            {signed(bonus)} {ab}
+                          </Badge>
+                        ))}
+                      </div>
+                    </OptionCard>
+                  ))}
                 </div>
-              </div>
+              </section>
             </div>
           )}
 
-          {/* PASSO 2: Classe & Atributos */}
           {step === 2 && (
-            <div className="space-y-5">
-              {/* Seletor de Classe */}
-              <div className="space-y-3">
-                <h3 className="text-xs font-semibold text-[#E8EDF6]">
-                  ⚔️ Escolha a Classe de Combate
-                </h3>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  {Object.entries(SRD_CLASSES).map(([key, c]) => {
-                    const isSelected = classKey === key;
-                    return (
-                      <div
-                        key={key}
-                        onClick={() => selectClass(key)}
-                        className={`cursor-pointer rounded-xl border p-3 transition-all ${
-                          isSelected
-                            ? 'border-[#A98BFF] bg-[#A98BFF]/15 shadow-lg glow-purple'
-                            : 'border-white/[0.07] bg-white/[0.02] hover:border-[#A98BFF]/40'
-                        }`}
-                      >
-                        <div className="font-semibold text-xs text-[#A98BFF]">{c.name}</div>
-                        <div className="text-[10px] text-[#B4BECC] font-num mt-0.5">
-                          Dado Vida: <strong className="text-[#E8EDF6]">1d{c.hitDie}</strong>
-                        </div>
-                        <div className="text-[9px] text-[#7C8899] mt-1">
-                          Resistência: {c.savingThrows.join(', ')}
-                        </div>
-                      </div>
-                    );
-                  })}
+            <div className="space-y-6">
+              <section>
+                <h3 className="mb-3 text-[15px] font-semibold">Classe</h3>
+                <div className="grid gap-2.5 sm:grid-cols-2 md:grid-cols-4">
+                  {Object.entries(SRD_CLASSES).map(([key, c]) => (
+                    <OptionCard key={key} selected={classKey === key} onClick={() => selectClass(key)}>
+                      <span className="block text-sm font-semibold">{c.name}</span>
+                      <span className="font-num block text-xs text-muted-foreground">Dado de vida 1d{c.hitDie}</span>
+                      <span className="block text-[11px] text-muted-foreground">Resistência: {c.savingThrows.join(', ')}</span>
+                    </OptionCard>
+                  ))}
                 </div>
-              </div>
+              </section>
 
-              {/* Distribuição de Atributos */}
-              <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-4 space-y-3">
-                <div className="flex flex-wrap justify-between items-center gap-2">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-xs font-semibold text-[#A98BFF]">
-                      💪 Pontos de Atributo + Bônus da Raça ({currentRace.name})
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => selectClass(classKey)}
-                      className="text-[10px] font-mono px-2 py-0.5 rounded border border-[#A98BFF]/30 bg-[#A98BFF]/10 text-[#A98BFF] hover:bg-[#A98BFF]/20 transition-all"
-                      title="Restaurar a distribuição recomendada para esta classe"
-                    >
-                      ⚡ Usar Recomendados ({currentClass.name})
-                    </button>
+              <section>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-[15px] font-semibold">Atributos</h3>
+                    <p className="text-xs text-muted-foreground">Valor base de 3 a 18, somado ao bônus de {currentRace.name}.</p>
                   </div>
-                  <span className="text-xs font-num text-[#34D399] font-semibold">
-                    ❤️ HP Inicial: {initialHp} PVs
-                  </span>
+                  <div className="flex items-center gap-3">
+                    <Button type="button" variant="ghost" size="sm" onClick={() => selectClass(classKey)}>
+                      Usar valores sugeridos
+                    </Button>
+                    <span className="flex items-center gap-1.5 text-sm">
+                      <Heart size={16} className="text-success" />
+                      PV iniciais <span className="font-num font-semibold">{initialHp}</span>
+                    </span>
+                  </div>
                 </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-6 gap-3">
-                  {['FOR', 'DES', 'CON', 'INT', 'SAB', 'CAR'].map((ab) => {
+                <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
+                  {ABILITIES.map((ab) => {
                     const base = baseScores[ab] ?? 10;
-                    const racialBonus = currentRace.abilityBonuses[ab] ?? 0;
-                    const total = base + racialBonus;
-                    const mod = getModifier(total);
-                    const modFormatted = mod >= 0 ? `+${mod}` : `${mod}`;
-
+                    const racial = currentRace.abilityBonuses[ab] ?? 0;
+                    const total = base + racial;
                     return (
-                      <div key={ab} className="rune-card">
-                        <span className="text-[10px] font-semibold text-[#A98BFF]">{ab}</span>
-                        <input
+                      <div key={ab} className="flex flex-col items-center gap-1 rounded-xl border border-border/60 bg-card p-3">
+                        <label htmlFor={`wiz-attr-${ab}`} className="text-xs font-medium text-muted-foreground">
+                          {ab}
+                        </label>
+                        <Input
+                          id={`wiz-attr-${ab}`}
                           type="number"
                           min={3}
                           max={18}
-                          className="input w-14 text-center text-xs font-bold font-num my-1"
+                          className="font-num h-9 w-16 text-center"
                           value={base}
-                          onChange={(e) =>
-                            setBaseScores({ ...baseScores, [ab]: Math.max(3, Math.min(18, Number(e.target.value))) })
-                          }
+                          onChange={(e) => setBaseScores({ ...baseScores, [ab]: Math.max(3, Math.min(18, Number(e.target.value))) })}
                         />
-                        <div className="text-[10px] font-num text-[#7C8899]">
-                          {racialBonus > 0 ? `+${racialBonus} raça` : 'base'} = <strong className="text-[#E8EDF6]">{total}</strong>
-                        </div>
-                        <span className="font-num text-sm font-bold text-[#A98BFF] mt-1">
-                          Mod: {modFormatted}
+                        <span className="font-num text-[11px] text-muted-foreground">
+                          {racial > 0 ? `${base} + ${racial} = ${total}` : `${total}`}
                         </span>
+                        <span className="font-num text-base font-semibold">{signed(getModifier(total))}</span>
                       </div>
                     );
                   })}
                 </div>
-              </div>
+              </section>
             </div>
           )}
 
-          {/* PASSO 3: Perícias */}
           {step === 3 && (
             <div className="space-y-4">
-              <div className="flex justify-between items-center">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-xs font-semibold text-[#E8EDF6]">
-                    🎯 Proficiências em Perícias ({currentClass.name})
-                  </h3>
-                  <p className="text-xs text-[#B4BECC]">
-                    Selecione até <strong className="text-[#A98BFF]">{currentClass.numSkillChoices} perícias</strong> permitidas para a sua classe.
-                  </p>
+                  <h3 className="text-[15px] font-semibold">Perícias de {currentClass.name}</h3>
+                  <p className="text-xs text-muted-foreground">Escolha até {currentClass.numSkillChoices} entre as perícias da classe.</p>
                 </div>
-                <span className={`tag font-num text-xs ${selectedSkills.length === currentClass.numSkillChoices ? 'bg-[#34D399]/20 text-[#34D399] border-[#34D399]/40' : 'bg-[#A98BFF]/20 text-[#A98BFF]'}`}>
-                  {selectedSkills.length} de {currentClass.numSkillChoices} selecionadas
-                </span>
+                <Badge variant={selectedSkills.length === currentClass.numSkillChoices ? 'success' : 'default'} className="font-num">
+                  {selectedSkills.length} de {currentClass.numSkillChoices}
+                </Badge>
               </div>
-
-              <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+              <div className="grid gap-2.5 sm:grid-cols-2 md:grid-cols-3">
                 {SRD_SKILLS.map((s) => {
                   const isClassSkill = currentClass.skillChoices.includes(s.name);
                   const isSelected = selectedSkills.includes(s.name);
-                  const abMod = getModifier(getFinalScore(s.ability));
-                  const totalMod = abMod + (isSelected ? 2 : 0);
-                  const modFormatted = totalMod >= 0 ? `+${totalMod}` : `${totalMod}`;
-
+                  const total = getModifier(getFinalScore(s.ability)) + (isSelected ? 2 : 0);
                   return (
-                    <div
-                      key={s.name}
-                      onClick={() => isClassSkill && toggleSkill(s.name)}
-                      className={`rounded-xl border p-3 transition-all ${
-                        !isClassSkill
-                          ? 'opacity-40 border-white/[0.04] bg-white/[0.01] cursor-not-allowed'
-                          : isSelected
-                          ? 'border-[#A98BFF] bg-[#A98BFF]/15 shadow-md cursor-pointer glow-purple'
-                          : 'border-white/[0.07] bg-white/[0.02] hover:border-[#A98BFF]/30 cursor-pointer'
-                      }`}
-                    >
-                      <div className="flex justify-between items-center mb-1">
-                        <span className="font-medium text-xs text-[#E8EDF6]">{s.name}</span>
-                        <span className="font-num text-xs font-bold text-[#A98BFF]">{modFormatted}</span>
+                    <OptionCard key={s.name} selected={isSelected} disabled={!isClassSkill} onClick={() => toggleSkill(s.name)}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-medium">{s.name}</span>
+                        <span className="font-num text-sm font-semibold">{signed(total)}</span>
                       </div>
-                      <div className="flex justify-between text-[10px] text-[#7C8899] font-mono">
-                        <span>Atributo: {s.ability}</span>
-                        <span>{isClassSkill ? (isSelected ? '✓ Proficiente' : 'Elegível') : 'Não elegível'}</span>
-                      </div>
-                    </div>
+                      <span className="text-[11px] text-muted-foreground">
+                        {s.ability} · {isClassSkill ? (isSelected ? 'Proficiente' : 'Disponível') : 'Fora da classe'}
+                      </span>
+                    </OptionCard>
                   );
                 })}
               </div>
             </div>
           )}
 
-          {/* PASSO 4: Revisão Final */}
           {step === 4 && (
-            <div className="space-y-4">
-              <h3 className="text-xs font-semibold text-[#E8EDF6]">
-                📜 Revisão do Grimório do Herói
-              </h3>
-
-              <div className="rounded-2xl border border-white/[0.07] bg-white/[0.028] p-5 space-y-4 shadow-xl">
-                <div className="flex justify-between items-start border-b border-white/[0.07] pb-3">
-                  <div>
-                    <h2 className="font-display text-xl font-semibold text-[#E8EDF6]">{name || 'Herói Sem Nome'}</h2>
-                    <p className="text-xs text-[#B4BECC] font-mono mt-0.5">
-                      {currentRace.name} {currentClass.name} — Nível 1 | {background} ({alignment})
-                    </p>
-                  </div>
-                  <div className="text-right font-num">
-                    <span className="tag bg-red-950/80 border-red-500/40 text-red-300 text-xs px-3 py-1 font-bold">
-                      ❤️ {initialHp} PVs
-                    </span>
-                    <span className="block text-[10px] text-[#7C8899] mt-1">Dado de Vida: 1d{currentClass.hitDie}</span>
-                  </div>
-                </div>
-
-                {/* Atributos Resumidos */}
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-border/60 bg-card p-5">
                 <div>
-                  <h4 className="text-[11px] font-semibold text-[#A98BFF] mb-2">Atributos Finais</h4>
-                  <div className="grid grid-cols-6 gap-2">
-                    {['FOR', 'DES', 'CON', 'INT', 'SAB', 'CAR'].map((ab) => {
-                      const total = getFinalScore(ab);
-                      const mod = getModifier(total);
-                      return (
-                        <div key={ab} className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-2 text-center">
-                          <span className="block text-[9px] font-mono text-[#7C8899]">{ab}</span>
-                          <span className="font-num text-base font-bold text-[#A98BFF]">
-                            {mod >= 0 ? `+${mod}` : `${mod}`}
-                          </span>
-                          <span className="block text-[9px] text-[#B4BECC] font-num">({total})</span>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <p className="text-lg font-semibold">{name || 'Sem nome'}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {currentRace.name} · {currentClass.name} nível 1 · {background} · {alignment}
+                  </p>
                 </div>
-
-                {/* Perícias Escolhidas */}
-                <div>
-                  <h4 className="text-[11px] font-semibold text-[#A98BFF] mb-1.5">Perícias Proficientes</h4>
-                  <div className="flex flex-wrap gap-1.5">
-                    {selectedSkills.map((sk) => (
-                      <span key={sk} className="tag bg-[#A98BFF]/20 border-[#A98BFF]/40 text-[#A98BFF] text-xs font-medium">
-                        ✦ {sk} (+{getModifier(getFinalScore(SRD_SKILLS.find((s) => s.name === sk)?.ability || 'FOR')) + 2})
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Equipamento Inicial */}
-                <div>
-                  <h4 className="text-[11px] font-semibold text-[#A98BFF] mb-1.5">Equipamentos da Classe</h4>
-                  <ul className="text-xs text-[#B4BECC] space-y-1 list-disc list-inside font-sans">
-                    {currentClass.defaultEquipment.map((eq, i) => (
-                      <li key={i}>{eq}</li>
-                    ))}
-                  </ul>
+                <div className="flex gap-2">
+                  <Badge variant="success" className="font-num">
+                    PV {initialHp}
+                  </Badge>
+                  <Badge variant="neutral" className="font-num">
+                    Dado de vida 1d{currentClass.hitDie}
+                  </Badge>
                 </div>
               </div>
+
+              <section>
+                <h3 className="mb-2 text-[15px] font-semibold">Atributos finais</h3>
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                  {ABILITIES.map((ab) => {
+                    const total = getFinalScore(ab);
+                    return (
+                      <div key={ab} className="rounded-xl border border-border/60 bg-card p-2 text-center">
+                        <span className="block text-xs text-muted-foreground">{ab}</span>
+                        <span className="font-num block text-base font-semibold">{signed(getModifier(total))}</span>
+                        <span className="font-num block text-[11px] text-muted-foreground">{total}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <section>
+                <h3 className="mb-2 text-[15px] font-semibold">Perícias proficientes</h3>
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedSkills.map((sk) => {
+                    const ability = SRD_SKILLS.find((s) => s.name === sk)?.ability ?? 'FOR';
+                    return (
+                      <Badge key={sk} variant="default">
+                        {sk} <span className="font-num ml-1">{signed(getModifier(getFinalScore(ability)) + 2)}</span>
+                      </Badge>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <section>
+                <h3 className="mb-2 text-[15px] font-semibold">Equipamento inicial</h3>
+                <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
+                  {currentClass.defaultEquipment.map((eq, i) => (
+                    <li key={i}>{eq}</li>
+                  ))}
+                </ul>
+              </section>
             </div>
           )}
         </div>
 
-        {/* Rodapé de Navegação do Assistente */}
-        <div className="flex justify-between items-center border-t border-white/[0.07] bg-white/[0.02] px-6 py-4">
-          <button
-            className="btn btn-ghost text-xs"
-            onClick={() => setStep((s) => Math.max(1, s - 1) as 1 | 2 | 3 | 4)}
-            disabled={step === 1 || loading}
-          >
-            ◀ Voltar
-          </button>
-
+        <DialogFooter className="gap-2 border-t border-border/60 px-6 py-4 sm:justify-between">
+          <Button type="button" variant="ghost" onClick={() => setStep((s) => Math.max(1, s - 1) as Step)} disabled={step === 1 || loading}>
+            <ArrowLeft size={16} />
+            Voltar
+          </Button>
           {step < 4 ? (
-            <button
-              className="btn btn-accent text-xs px-5"
-              onClick={() => {
-                if (step === 1 && !name.trim()) {
-                  setError('Por favor, digite o nome do personagem antes de avançar.');
-                  return;
-                }
-                setError('');
-                setStep((s) => Math.min(4, s + 1) as 1 | 2 | 3 | 4);
-              }}
-            >
-              Avançar Passo ▶
-            </button>
+            <Button type="button" onClick={next}>
+              Continuar
+              <ArrowRight size={16} />
+            </Button>
           ) : (
-            <button
-              className="btn btn-accent text-xs px-6 font-semibold shadow-lg glow-purple"
-              onClick={handleFinalSubmit}
-              disabled={loading}
-            >
-              {loading ? '⏳ Criando Ficha...' : '✨ Criar Personagem'}
-            </button>
+            <Button type="button" onClick={handleFinalSubmit} disabled={loading}>
+              {loading ? 'Criando ficha…' : 'Criar personagem'}
+            </Button>
           )}
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
