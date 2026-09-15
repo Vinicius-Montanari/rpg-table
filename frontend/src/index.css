@@ -1,59 +1,145 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
 
+/* Tokens do DESIGN-SYSTEM.md (seção 1), em triplas HSL para aceitar alfa. Tema único escuro. */
 :root {
-  --bg: #060C14;
-  --sidebar: #050A11;
-  --gradient-top: #2A1B52;
-
-  --accent: #A98BFF;
-  --accent-strong: #8B6BF5;
-  --on-accent: #100821;
-
-  --success: #34D399;
-  --warning: #FBBF24;
-  --danger: #F87171;
-
-  --fg: #E8EDF6;
-  --fg-soft: #B4BECC;
-  --muted: #7C8899;
-
-  --card: rgba(255, 255, 255, 0.028);
-  --card-hover: rgba(255, 255, 255, 0.05);
-  --line: rgba(255, 255, 255, 0.07);
-  --line-soft: rgba(255, 255, 255, 0.045);
+  --background: 214 54% 5%;
+  --foreground: 219 44% 94%;
+  --card: 214 35% 8%;
+  --card-foreground: 219 44% 94%;
+  --popover: 215 38% 9%;
+  --popover-foreground: 219 44% 94%;
+  --primary: 255 100% 77%;
+  --primary-foreground: 259 61% 8%;
+  --secondary: 214 28% 10%;
+  --secondary-foreground: 215 19% 75%;
+  --muted: 214 28% 10%;
+  --muted-foreground: 215 12% 54%;
+  /* Hover de item de menu: superfície, não violeta (regra 7 do documento). */
+  --accent: 214 28% 13%;
+  --accent-foreground: 219 44% 94%;
+  --destructive: 0 91% 71%;
+  --destructive-foreground: 0 45% 10%;
+  --success: 158 64% 52%;
+  --warning: 43 96% 56%;
+  --info: 191 86% 40%;
+  --border: 214 23% 12%;
+  --input: 220 16% 22%;
+  --ring: 255 100% 77%;
+  --sidebar: 215 55% 4%;
+  --sidebar-foreground: 219 44% 94%;
+  --sidebar-primary: 255 100% 77%;
+  --sidebar-accent: 237 30% 15%;
+  --sidebar-border: 234 32% 12%;
+  --sidebar-ring: 255 100% 77%;
+  --sidebar-muted: 215 12% 54%;
+  --gradient-top: #2a1b52;
 }
 
-@theme {
-  --font-sans: 'Poppins', system-ui, -apple-system, sans-serif;
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-success: hsl(var(--success));
+  --color-warning: hsl(var(--warning));
+  --color-info: hsl(var(--info));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-sidebar: hsl(var(--sidebar));
+  --color-sidebar-foreground: hsl(var(--sidebar-foreground));
+  --color-sidebar-primary: hsl(var(--sidebar-primary));
+  --color-sidebar-accent: hsl(var(--sidebar-accent));
+  --color-sidebar-border: hsl(var(--sidebar-border));
+  --color-sidebar-ring: hsl(var(--sidebar-ring));
+  --color-sidebar-muted: hsl(var(--sidebar-muted));
+  --font-sans: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-display: 'Unbounded', system-ui, sans-serif;
 }
 
-html,
-body,
-#root {
-  height: 100%;
-  margin: 0;
-  background-color: var(--bg);
-  color: var(--fg);
-  font-family: 'Poppins', system-ui, -apple-system, sans-serif;
-  -webkit-font-smoothing: antialiased;
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Regra 5: componente nunca declara família própria. */
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+  * {
+    border-color: hsl(var(--border));
+  }
 }
 
-/* O Gradiente de topo dos 20% superiores da área principal */
-.main-ambient {
-  position: relative;
-  isolation: isolate;
+@layer components {
+  /* Números que empilham: todo algarismo com a mesma largura. */
+  .font-num {
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Gradiente dos 20% superiores (seção 2): camada ::before, pai isolado. */
+  .kn-main::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 20%;
+    min-height: 180px;
+    background: linear-gradient(180deg, var(--gradient-top) 0%, transparent 100%);
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  /* Sidebar (seção 3): mesma luz do topo, mais curta e fraca, e o filete violeta. */
+  .kn-sidebar {
+    background-image: linear-gradient(180deg, rgba(42, 27, 82, 0.85) 0%, transparent 26%);
+  }
+  .kn-sidebar::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 1px;
+    height: 38%;
+    background: linear-gradient(180deg, rgba(169, 139, 255, 0.5), transparent);
+    pointer-events: none;
+  }
+
+  /* A topbar flutua; raiz flex/grid da página não pode ser estreitada por ela (seção 10). */
+  .kn-page > *:not([data-topbar]) {
+    width: 100%;
+  }
+
+  .kn-overlay {
+    background: hsl(0 0% 0% / 0.8);
+  }
 }
-.main-ambient::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 20%;
-  min-height: 180px;
-  background: linear-gradient(180deg, var(--gradient-top) 0%, transparent 100%);
-  z-index: -1;
-  pointer-events: none;
-}
+
+/* ───── Legado da mesa: classes usadas por TopBar, LeftPanel, RightPanel e ChatPanel. Sai na etapa 2. ───── */
 
 /* Utilitários e Componentes do design system */
 @layer components {
