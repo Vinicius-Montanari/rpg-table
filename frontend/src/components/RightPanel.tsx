@@ -3,6 +3,7 @@ import { ChatPanel } from './ChatPanel';
 import { listCampaignSheets } from '../api/client';
 import { useAuthStore } from '../store/useAuthStore';
 import { useBoardStore } from '../store/useBoardStore';
+import { CharacterWizardModal } from './CharacterWizardModal';
 import type { Campaign, CharacterSheet } from '../types';
 
 type Tab = 'chat' | 'sheets';
@@ -15,10 +16,11 @@ export function RightPanel({
   onOpenSheet: (sheetId: string) => void;
 }) {
   const token = useAuthStore((s) => s.token)!;
-  const tokens = useBoardStore((s) => s.tokens); // recarrega lista quando tokens mudam
+  const tokens = useBoardStore((s) => s.tokens);
   const [collapsed, setCollapsed] = useState(false);
   const [tab, setTab] = useState<Tab>('chat');
   const [sheets, setSheets] = useState<CharacterSheet[]>([]);
+  const [showWizard, setShowWizard] = useState(false);
 
   useEffect(() => {
     if (tab !== 'sheets') return;
@@ -30,50 +32,108 @@ export function RightPanel({
   if (collapsed) {
     return (
       <button
-        className="btn btn-ghost m-2 self-start"
+        className="btn btn-ghost m-2 self-start text-[#A98BFF]"
         onClick={() => setCollapsed(false)}
-        title="Expandir painel"
+        title="Expandir painel de Chat / Fichas"
       >
-        ◀
+        ◀ Chat & Fichas
       </button>
     );
   }
 
   return (
-    <aside className="panel w-80 shrink-0 border-l">
-      <div className="flex items-center gap-1 border-b border-zinc-800 p-2">
+    <aside className="panel w-80 shrink-0 border-l border-white/[0.07] bg-[#060C14] backdrop-blur-lg shadow-2xl">
+      {/* Abas */}
+      <div className="flex items-center justify-between border-b border-white/[0.07] bg-white/[0.02] p-2">
+        <div className="flex flex-1 gap-1">
+          <button
+            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
+              tab === 'chat'
+                ? 'bg-[#A98BFF]/15 text-[#A98BFF] border border-[#A98BFF]/30 shadow-sm'
+                : 'text-[#B4BECC] hover:text-white hover:bg-white/[0.04]'
+            }`}
+            onClick={() => setTab('chat')}
+          >
+            📜 Chat & Dados
+          </button>
+          <button
+            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
+              tab === 'sheets'
+                ? 'bg-[#A98BFF]/15 text-[#A98BFF] border border-[#A98BFF]/30 shadow-sm'
+                : 'text-[#B4BECC] hover:text-white hover:bg-white/[0.04]'
+            }`}
+            onClick={() => setTab('sheets')}
+          >
+            📋 Fichas
+          </button>
+        </div>
         <button
-          className={`btn flex-1 ${tab === 'chat' ? '' : 'btn-ghost'}`}
-          onClick={() => setTab('chat')}
+          className="ml-2 text-xs text-[#7C8899] hover:text-[#A98BFF] transition-colors p-1"
+          onClick={() => setCollapsed(true)}
+          title="Recolher Painel"
         >
-          Chat
-        </button>
-        <button
-          className={`btn flex-1 ${tab === 'sheets' ? '' : 'btn-ghost'}`}
-          onClick={() => setTab('sheets')}
-        >
-          Fichas
-        </button>
-        <button className="btn btn-ghost" onClick={() => setCollapsed(true)} title="Recolher">
           ▶
         </button>
       </div>
 
-      <div className="min-h-0 flex-1">
+      <div className="min-h-0 flex-1 overflow-y-auto">
         {tab === 'chat' ? (
           <ChatPanel campaignId={campaign.id} />
         ) : (
-          <div className="flex flex-col gap-2 p-2 text-sm">
-            {sheets.length === 0 && <div className="text-xs text-zinc-600">Nenhuma ficha visível.</div>}
+          <div className="flex flex-col gap-2 p-3 text-sm">
+            <div className="flex justify-between items-center mb-1">
+              <h4 className="text-xs font-medium text-[#7C8899]">
+                Fichas da Campanha ({sheets.length})
+              </h4>
+              <button
+                onClick={() => setShowWizard(true)}
+                className="btn btn-accent text-[11px] px-2.5 py-1"
+              >
+                ✨ Assistente D&D
+              </button>
+            </div>
+
+            {sheets.length === 0 && (
+              <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-4 text-center text-xs text-[#7C8899] italic">
+                Nenhuma ficha encontrada nesta mesa.
+              </div>
+            )}
             {sheets.map((s) => (
-              <button key={s._id} className="btn btn-ghost justify-between" onClick={() => onOpenSheet(s._id)}>
-                <span>{s.name}</span>
-                <span className="tag">HP {s.derivedStats.hp.current}/{s.derivedStats.hp.max}</span>
+              <button
+                key={s._id}
+                className="group flex items-center justify-between rounded-xl border border-white/[0.07] bg-white/[0.028] p-3 text-left transition-all hover:border-[#A98BFF]/30 hover:bg-white/[0.05] shadow-md"
+                onClick={() => onOpenSheet(s._id)}
+              >
+                <div>
+                  <span className="font-semibold text-[#E8EDF6] group-hover:text-[#A98BFF] transition-colors">
+                    {s.name}
+                  </span>
+                  <span className="block text-[10px] text-[#7C8899] font-mono">
+                    {s.system || 'D&D 5e'}
+                  </span>
+                </div>
+                <div className="flex flex-col items-end">
+                  <span className="tag bg-red-950/60 border-red-500/40 text-red-300 font-num text-[10px]">
+                    ❤️ HP {s.derivedStats.hp.current}/{s.derivedStats.hp.max}
+                  </span>
+                </div>
               </button>
             ))}
           </div>
         )}
       </div>
+
+      {showWizard && (
+        <CharacterWizardModal
+          campaignId={campaign.id}
+          onClose={() => setShowWizard(false)}
+          onCreated={(sheetId) => {
+            onOpenSheet(sheetId);
+          }}
+        />
+      )}
     </aside>
   );
 }
+
+

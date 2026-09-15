@@ -5,27 +5,38 @@ import { emitSendMessage } from '../realtime/socket';
 function Entry({ m }: { m: ChatEntry }) {
   if (m.kind === 'dice') {
     return (
-      <div className="rounded-md bg-violet-950/40 px-2 py-1">
-        <span className="font-semibold text-violet-300">{m.username}</span> rolou{' '}
-        <span className="text-zinc-400">{m.formula}</span> ={' '}
-        <span className="font-bold text-violet-200">{m.total}</span>
-        <span className="text-zinc-500"> [{m.rolls?.join(', ')}]</span>
+      <div className="my-1.5 rounded-xl border border-white/[0.07] bg-white/[0.028] p-3 shadow-md glow-purple">
+        <div className="flex items-center justify-between text-xs border-b border-white/[0.05] pb-1 mb-1.5">
+          <span className="font-semibold text-[#E8EDF6]">🎲 {m.username}</span>
+          <span className="font-mono text-[10px] text-[#7C8899]">Rolagem</span>
+        </div>
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="text-xs text-[#B4BECC] font-mono">Fórmula: <strong className="text-[#E8EDF6]">{m.formula}</strong></div>
+            <div className="text-[11px] text-[#7C8899] font-mono">Dados: [{m.rolls?.join(', ')}]</div>
+          </div>
+          <div className="flex flex-col items-end">
+            <span className="text-[10px] text-[#7C8899]">Total</span>
+            <span className="font-num text-xl font-bold text-[#A98BFF] drop-shadow">{m.total}</span>
+          </div>
+        </div>
       </div>
     );
   }
   if (m.kind === 'whisper') {
     return (
-      <div className="rounded-md bg-fuchsia-950/30 px-2 py-1 italic">
-        <span className="font-semibold text-fuchsia-300">{m.username}</span>
-        <span className="text-zinc-500"> (sussurro)</span>: {m.content}
+      <div className="my-1 rounded-lg border border-[#A98BFF]/30 bg-[#A98BFF]/10 px-3 py-2 text-xs italic shadow-sm">
+        <span className="font-semibold text-[#A98BFF]">📜 {m.username}</span>
+        <span className="text-[#B4BECC] font-mono text-[10px]"> (sussurro privado)</span>:
+        <p className="mt-0.5 text-[#E8EDF6] not-italic">{m.content}</p>
       </div>
     );
   }
   return (
-    <div className="px-2 py-1">
-      <span className="font-semibold text-zinc-200">{m.username}</span>
-      <span className="text-zinc-500">: </span>
-      <span className="text-zinc-300">{m.content}</span>
+    <div className="my-0.5 rounded-lg px-2.5 py-1.5 text-xs transition-colors hover:bg-white/[0.03]">
+      <span className="font-semibold text-[#A98BFF]">{m.username}</span>
+      <span className="text-[#7C8899]">: </span>
+      <span className="text-[#E8EDF6]">{m.content}</span>
     </div>
   );
 }
@@ -47,11 +58,16 @@ export function ChatPanel({ campaignId }: { campaignId: string }) {
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex-1 overflow-y-auto px-1 py-2 text-sm">
+    <div className="flex h-full flex-col bg-[#060C14]">
+      <div className="flex-1 overflow-y-auto px-2 py-3 text-sm">
         {messages.length === 0 && (
-          <div className="px-2 text-xs text-zinc-600">
-            Sem mensagens. Use <code>/r 1d20+3</code> para rolar ou <code>/w nome msg</code> para sussurrar.
+          <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-4 text-center text-xs text-[#7C8899]">
+            <span className="block text-xl mb-1">📜</span>
+            Nenhuma mensagem ainda.
+            <div className="mt-2 text-[11px] text-[#B4BECC] font-mono space-y-1">
+              <div>Dica: digite <code className="bg-white/[0.04] px-1 py-0.5 rounded border border-white/[0.07] text-[#A98BFF]">/r 1d20+5</code> para rolar dados</div>
+              <div>Ou <code className="bg-white/[0.04] px-1 py-0.5 rounded border border-white/[0.07] text-[#A98BFF]">/w usuario mensagem</code> para sussurrar</div>
+            </div>
           </div>
         )}
         {messages.map((m) => (
@@ -59,18 +75,20 @@ export function ChatPanel({ campaignId }: { campaignId: string }) {
         ))}
         <div ref={endRef} />
       </div>
-      <div className="flex gap-2 border-t border-zinc-800 p-2">
+
+      <div className="flex gap-2 border-t border-white/[0.07] bg-white/[0.02] p-2.5">
         <input
-          className="input"
-          placeholder="mensagem, /r 2d6+1, /w nome ..."
+          className="input font-sans text-xs"
+          placeholder="Mensagem ou /r 1d20+5 ..."
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && send()}
         />
-        <button className="btn shrink-0" onClick={send}>
+        <button className="btn btn-accent text-xs shrink-0 px-3" onClick={send}>
           Enviar
         </button>
       </div>
     </div>
   );
 }
+

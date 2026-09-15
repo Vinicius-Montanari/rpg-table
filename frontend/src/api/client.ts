@@ -80,7 +80,7 @@ export function listMySheets(token: string) {
 
 export function createSheet(
   token: string,
-  input: { name: string; templateKey?: string; campaignId?: string },
+  input: { name: string; templateKey?: string; campaignId?: string; system?: string },
 ) {
   return request<{ sheet: CharacterSheet }>(
     '/api/sheets',
