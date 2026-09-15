@@ -5,7 +5,7 @@ import { useMesaStore } from '../store/useMesaStore';
 import { connectToCampaign, disconnect, emitRemoveToken } from '../realtime/socket';
 import { BoardCanvas } from './BoardCanvas';
 import { TokenMenu, type TokenMenuItem } from './board/TokenMenu';
-import { ActionDock } from './board/ActionDock';
+import { ActionBar } from './board/ActionBar';
 import { BestiaryDrawer } from './board/BestiaryDrawer';
 import { ChatDrawer } from './board/ChatDrawer';
 import { DocRail } from './board/DocRail';
@@ -83,7 +83,7 @@ export function BoardView({ campaign, onLeave }: { campaign: Campaign; onLeave: 
         {drawer === 'chat' && <ChatDrawer campaign={campaign} />}
         {isGm && drawer === 'sheets' && <SheetsDrawer campaign={campaign} />}
         {isGm && drawer === 'bestiary' && <BestiaryDrawer campaign={campaign} userId={user.id} />}
-        {!isGm && <ActionDock member={ownSheet} />}
+        {!isGm && ownSheet && <ActionBar campaign={campaign} member={ownSheet} />}
         <RollToasts />
 
         {menu && <TokenMenu key={`${menu.x}-${menu.y}`} x={menu.x} y={menu.y} items={buildMenuItems(menu)} onClose={() => setMenu(null)} />}
