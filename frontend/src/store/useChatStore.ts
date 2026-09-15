@@ -11,6 +11,10 @@ export interface ChatEntry {
   formula?: string;
   total?: number;
   rolls?: number[];
+  /** Nome da ação que gerou a rolagem ("Adaga — acerto"). */
+  label?: string;
+  /** Rolagem /gmroll: só quem rolou e o mestre recebem. */
+  secret?: boolean;
   to?: string; // destinatário (whisper)
 }
 

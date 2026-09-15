@@ -5,6 +5,8 @@ import { usePresenceStore, type OnlineUser } from '../store/usePresenceStore';
 import { useChatStore, nextId, type ChatEntry } from '../store/useChatStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useMesaStore } from '../store/useMesaStore';
+import { useHotbarStore } from '../hotbar/useHotbarStore';
+import { useSheetCache } from '../store/useSheetCache';
 import type { BoardState, FogReveal, GridConfig, Token } from '../types';
 
 let socket: Socket | null = null;
@@ -69,6 +71,8 @@ export function connectToCampaign(token: string, campaignId: string): Socket {
         formula: m.roll?.formula,
         total: m.roll?.total,
         rolls: m.roll?.rolls,
+        label: m.label,
+        secret: m.secret,
       })),
     );
   });
@@ -87,6 +91,8 @@ export function connectToCampaign(token: string, campaignId: string): Socket {
       formula: m.roll?.formula,
       total: m.roll?.total,
       rolls: m.roll?.rolls,
+      label: m.label,
+      secret: m.secret,
     }),
   );
   socket.on('whisper_message', (m: any) =>
@@ -109,6 +115,8 @@ export function disconnect() {
   usePresenceStore.getState().reset();
   useChatStore.getState().reset();
   useMesaStore.getState().reset();
+  useHotbarStore.getState().reset();
+  useSheetCache.getState().reset();
 }
 
 // --- Emissores ---
@@ -130,8 +138,8 @@ export function emitSetMap(campaignId: string, mapUrl: string) {
 export function emitUpdateGrid(campaignId: string, grid: Partial<GridConfig>) {
   socket?.emit('update_grid', { campaignId, grid });
 }
-export function emitSendMessage(campaignId: string, content: string) {
-  socket?.emit('send_message', { campaignId, content });
+export function emitSendMessage(campaignId: string, content: string, label?: string) {
+  socket?.emit('send_message', { campaignId, content, ...(label ? { label } : {}) });
 }
 export function emitUpdateSheetStat(campaignId: string, sheetId: string, current: number, max?: number) {
   socket?.emit('update_sheet_stat', { campaignId, sheetId, current, max });

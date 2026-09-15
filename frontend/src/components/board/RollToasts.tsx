@@ -25,6 +25,7 @@ function ToastItem({ toast }: { toast: RollToast }) {
               <DiceFive size={12} />
               {entry.username}
             </span>
+            {entry.label && <span className="block truncate text-[12.5px] font-medium">{entry.label}</span>}
             <span className="font-num block text-[13px]">{entry.formula}</span>
           </span>
           <span className="font-num text-2xl font-semibold">{entry.total}</span>

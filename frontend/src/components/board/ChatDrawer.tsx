@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { DiceFive, LockSimple, PaperPlaneRight } from '@phosphor-icons/react';
+import { DiceFive, EyeSlash, LockSimple, PaperPlaneRight } from '@phosphor-icons/react';
 import { emitSendMessage } from '../../realtime/socket';
 import { useChatStore, type ChatEntry } from '../../store/useChatStore';
 import type { Campaign } from '../../types';
@@ -15,7 +15,14 @@ export function ChatLine({ entry }: { entry: ChatEntry }) {
           <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
             <DiceFive size={12} />
             {entry.username}
+            {entry.secret && (
+              <span className="inline-flex items-center gap-1 text-primary">
+                <EyeSlash size={12} />
+                só o mestre vê
+              </span>
+            )}
           </p>
+          {entry.label && <p className="truncate text-[12.5px] font-medium">{entry.label}</p>}
           <p className="font-num text-[13px]">{entry.formula}</p>
           {entry.rolls && <p className="font-num truncate text-[11px] text-muted-foreground">[{entry.rolls.join(', ')}]</p>}
         </div>

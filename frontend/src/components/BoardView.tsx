@@ -17,6 +17,7 @@ import { SheetDrawer } from './board/SheetDrawer';
 import { SheetsDrawer } from './board/SheetsDrawer';
 import { ToolRail } from './board/ToolRail';
 import { useParty } from './board/useParty';
+import { useOwnHotbar } from './board/useOwnHotbar';
 import { toast } from '@/components/ui/sonner';
 import type { Campaign, Token } from '../types';
 
@@ -35,6 +36,7 @@ export function BoardView({ campaign, onLeave }: { campaign: Campaign; onLeave: 
   const { party, reload } = useParty(campaign.id);
   const isGm = campaign.role === 'GM';
   const ownSheet = party.find((p) => p.ownerId === user.id);
+  useOwnHotbar(isGm ? undefined : ownSheet?.sheetId);
 
   useEffect(() => {
     connectToCampaign(token, campaign.id);
