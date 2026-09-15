@@ -14,6 +14,8 @@ export async function cleanupCampaignData(campaignId: string): Promise<void> {
       db.collection('chat_logs').deleteMany({ campaignId }),
       db.collection('character_sheets').deleteMany({ campaignId }),
       db.collection('campaign_monsters').deleteMany({ campaignId }),
+      db.collection('campaign_notes').deleteMany({ campaignId }),
+      db.collection('gm_hotbars').deleteMany({ campaignId }),
     ]);
   } catch (err) {
     console.error(`[cleanup] falha ao limpar Mongo da campanha ${campaignId}:`, err);

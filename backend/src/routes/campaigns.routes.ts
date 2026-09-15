@@ -3,6 +3,7 @@ import { authenticate } from '../middlewares/authenticate.js';
 import { create, join, list, remove, updateSettings } from '../controllers/campaigns.controller.js';
 import { uploadImage, uploadMap } from '../controllers/upload.controller.js';
 import { listForCampaign, listParty } from '../controllers/sheets.controller.js';
+import { getHotbar, getNotes, putHotbar, putNotes } from '../controllers/gm.controller.js';
 import {
   create as createMonster,
   list as listMonsters,
@@ -31,4 +32,10 @@ export async function campaignRoutes(app: FastifyInstance) {
   app.post('/:id/monsters', createMonster);
   app.put('/:id/monsters/:mid', updateMonster);
   app.delete('/:id/monsters/:mid', removeMonster);
+
+  // Mestre: notas da sessão e páginas próprias da barra de ações
+  app.get('/:id/notes', getNotes);
+  app.put('/:id/notes', putNotes);
+  app.get('/:id/gm-hotbar', getHotbar);
+  app.put('/:id/gm-hotbar', putHotbar);
 }
