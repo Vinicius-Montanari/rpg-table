@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
-/* Tokens do DESIGN-SYSTEM.md (seção 1), em triplas HSL para aceitar alfa. Tema único escuro. */
+/* Tokens de cor (docs/design.md), em triplas HSL para aceitar alfa. Tema único escuro. */
 :root {
   --background: 214 54% 5%;
   --foreground: 219 44% 94%;
@@ -15,7 +15,7 @@
   --secondary-foreground: 215 19% 75%;
   --muted: 214 28% 10%;
   --muted-foreground: 215 12% 54%;
-  /* Hover de item de menu: superfície, não violeta (regra 7 do documento). */
+  /* Hover de item de menu: superfície, não violeta (docs/design.md). */
   --accent: 214 28% 13%;
   --accent-foreground: 219 44% 94%;
   --destructive: 0 91% 71%;

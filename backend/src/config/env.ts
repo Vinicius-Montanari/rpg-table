@@ -50,6 +50,17 @@ export const env = {
     refreshExpiresDays: Number(process.env.JWT_REFRESH_EXPIRES_DAYS ?? 7),
   },
 
+  /** Atrás do proxy do Render/EasyPanel o IP real vem no X-Forwarded-For. */
+  trustProxy: (process.env.TRUST_PROXY ?? ((process.env.NODE_ENV ?? 'development') === 'production' ? 'true' : 'false')) === 'true',
+
+  /** Tentativas por minuto e por IP nas rotas de autenticação. Desligado nos testes. */
+  rateLimit: {
+    enabled: (process.env.RATE_LIMIT ?? (process.env.NODE_ENV === 'test' ? 'off' : 'on')) !== 'off',
+    login: Number(process.env.RATE_LIMIT_LOGIN ?? 10),
+    register: Number(process.env.RATE_LIMIT_REGISTER ?? 5),
+    refresh: Number(process.env.RATE_LIMIT_REFRESH ?? 30),
+  },
+
   storage: {
     driver: (process.env.STORAGE_DRIVER ?? 'local') as 'local' | 's3',
     maxUploadBytes: Number(process.env.MAX_UPLOAD_BYTES ?? 20 * 1024 * 1024), // 20MB

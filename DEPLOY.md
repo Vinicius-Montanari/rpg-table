@@ -84,6 +84,8 @@ FRONTEND_ORIGIN=https://<dominio-do-frontend>
 PUBLIC_BASE_URL=https://<dominio-do-backend>
 STORAGE_DRIVER=local
 ```
+> `JWT_ACCESS_SECRET` e `JWT_REFRESH_SECRET` são obrigatórios e diferentes entre si; com `NODE_ENV=production` o backend não sobe sem eles. Gere cada um com `openssl rand -base64 48` (32 caracteres ou mais).
+
 > Não defina `PGSSL`. A rede interna do EasyPanel não usa SSL (o código só liga SSL se `PGSSL=true`).
 
 **Porta:** configure a porta do app para **3333**.

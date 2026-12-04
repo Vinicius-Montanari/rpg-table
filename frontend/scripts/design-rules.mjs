@@ -1,5 +1,5 @@
 /**
- * Regras do DESIGN-SYSTEM.md (seções 6 e 9) em forma pura, para teste.
+ * Regras de docs/design.md em forma pura, para teste.
  * Cada violação diz a regra, a linha e o trecho.
  */
 
